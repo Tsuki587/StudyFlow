@@ -1,3 +1,6 @@
 node_modules/
 dist/
 preview/
+.toolchain/
+.signing/
+android/out/
