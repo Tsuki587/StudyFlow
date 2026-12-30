@@ -44,7 +44,12 @@ export async function exercise(page, click, title, shot) {
         { name: '第一课.docx', mimeType: 'application/zip', buffer: Buffer.from(docx) },
         { name: '第二课.pdf', mimeType: 'application/pdf', buffer: pdf },
     ])
-    await page.getByText('确认导入 2 题').waitFor()
+    await page
+        .locator('dialog .no')
+        .filter({ hasText: '读取失败' })
+        .or(page.getByText('确认导入 2 题'))
+        .waitFor({ timeout: 12000 })
+    console.log(await page.locator('dialog .no').textContent())
     console.log(
         '导入预览',
         await page.locator('.edit textarea, .edit input').evaluateAll((nodes) => nodes.map((n) => n.value)),

@@ -213,9 +213,24 @@ export function demoData() {
     return db
 }
 
+// 同一轮展示复用作答索引，避免大题库每道题都扫描整张记录表。
+const index = new WeakMap()
+function histories(db) {
+    if (!index.has(db)) {
+        const table = new Map()
+        for (const entry of db.logs) {
+            if (!table.has(entry.id)) {
+                table.set(entry.id, [])
+            }
+            table.get(entry.id).push(entry)
+        }
+        index.set(db, table)
+    }
+    return index.get(db)
+}
 // 同一题的错题归档与复习间隔都从历史记录推导，订正判分后不需要额外同步。
 export function progress(db, q) {
-    const history = db.logs.filter((x) => x.id === q.id)
+    const history = histories(db).get(q.id) || []
     const wrong = history.filter((x) => !x.ok).length
     const streak = history.length - 1 - history.findLastIndex((x) => !x.ok)
     const uncertain = db.unsure.includes(q.id)

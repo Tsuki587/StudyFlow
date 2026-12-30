@@ -1,0 +1,31 @@
+import { chromium } from 'playwright-core'
+import { pathToFileURL } from 'node:url'
+import { resolve } from 'node:path'
+
+// 直接把浏览器生成的双语试题截图送入离线识别路径。
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
+const context = await browser.newContext({ offline: true, viewport: { width: 1200, height: 720 } })
+const page = await context.newPage()
+page.on('pageerror', console.error)
+page.on('console', (m) => console.log(m.text().slice(0, 250)))
+await page.setContent(
+    '<div style="font:45px/2 Arial;padding:40px">1. 计算 123 + 456 = ?<br>A. 579<br>B. 789<br>答案：A</div>',
+)
+const buffer = await page.screenshot()
+await page.goto(pathToFileURL(resolve('dist/StudyFlow.html')).href)
+await page.getByRole('button', { name: '我的题库' }).click()
+await page.getByRole('button', { name: '导入题库' }).click()
+await page.locator('input[multiple]').setInputFiles({ name: '试卷.png', mimeType: 'image/png', buffer })
+await page.locator('.edit textarea').first().waitFor({ timeout: 25000 })
+console.log(
+    await page.locator('.edit textarea,.edit input').evaluateAll((nodes) => nodes.map((n) => n.value)),
+)
+await page.getByText('从原页截取插图或公式').click()
+const rect = await page.locator('.crop').boundingBox()
+await page.mouse.move(rect.x + 16, rect.y + 25)
+await page.mouse.down()
+await page.mouse.move(rect.x + 250, rect.y + 70, { steps: 5 })
+await page.mouse.up()
+await page.getByRole('button', { name: '将选区附到此题' }).click()
+await page.locator('img.figure').waitFor()
+await browser.close()

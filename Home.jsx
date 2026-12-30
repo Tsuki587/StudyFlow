@@ -224,7 +224,7 @@ export function Home({ db, open, go, resume, timer, setTimer, now, start }) {
                                         <CalendarDays size={13} /> {s.date.replaceAll('-', '.')}
                                     </p>
                                 </div>
-                                <span>
+                                <span className={days(s.date) >= 0 && days(s.date) <= 2 ? 'no' : ''}>
                                     {days(s.date) < 0 ? (
                                         '已结束'
                                     ) : days(s.date) === 0 ? (

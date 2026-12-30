@@ -9,6 +9,18 @@ for (const file of await readdir(base)) {
         maps[file.slice(0, -6)] = (await readFile(base + file)).toString('base64')
     }
 }
+// 在独立 worker 内直接读取打包的语言模型。Worker 不依赖网络和浏览器缓存。
+const langs = {}
+for (const lang of ['chi_sim', 'eng']) {
+    const dir = 'node_modules/@tesseract.js-data/' + lang + '/4.0.0_best_int/'
+    langs[lang] = (await readFile(dir + lang + '.traineddata.gz')).toString('base64')
+}
+const worker = [
+    await readFile('node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', 'utf8'),
+    'const trained=' + JSON.stringify(langs) + ';',
+    'self.fetch=async url=>new Response(Uint8Array.from(atob(trained[url.split("/").pop().split(".")[0]]),c=>c.charCodeAt(0)));',
+    await readFile('node_modules/tesseract.js/dist/worker.min.js', 'utf8'),
+].join('\n')
 const result = await build({
     entryPoints: ['app.jsx'],
     bundle: true,
@@ -16,8 +28,8 @@ const result = await build({
     minify: true,
     jsx: 'automatic',
     outfile: 'study.js',
-    define: { CMAPS: JSON.stringify(maps) },
-    loader: { '.svg': 'dataurl' },
+    define: { CMAPS: JSON.stringify(maps), OCR_SOURCE: JSON.stringify(worker) },
+    loader: { '.svg': 'dataurl', '.woff2': 'dataurl', '.woff': 'dataurl', '.ttf': 'dataurl' },
     legalComments: 'inline',
 })
 const [js, css] = result.outputFiles
@@ -29,10 +41,15 @@ const packages = [
     'react-dom',
     'lucide-react',
     'scheduler',
+    'cfb',
+    'katex',
+    'tesseract.js-core',
 ]
 const notices = await Promise.all(
     packages.map(async (name) => name + '\n' + (await readFile('node_modules/' + name + '/LICENSE', 'utf8'))),
 )
+notices.push(await readFile('node_modules/tesseract.js/LICENSE.md', 'utf8'))
+notices.push('idb-keyval and Tesseract traineddata (chi_sim, eng) — Apache-2.0')
 await mkdir('dist', { recursive: true })
 await writeFile(
     'dist/StudyFlow.html',

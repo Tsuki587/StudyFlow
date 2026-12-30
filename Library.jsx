@@ -1,3 +1,5 @@
+import { Folders, Insights } from './Organize'
+import { MathText, Pictures } from './Documents'
 import { useState } from 'react'
 import { ArrowRight, ChevronRight, FileUp, History, Plus } from 'lucide-react'
 import { Badge, Metrics } from './Home'
@@ -12,6 +14,8 @@ export function Setup({ db, start, data }) {
     const [ids, setIds] = useState((data?.list || db.questions).map((q) => q.id))
     const [prefs, set] = useState({ mix: false, exclude: false, minutes: 60, total: 100 })
     const [count, setCount] = useState('')
+    const [weights, weight] = useState([2, 3, 1, 2, 6, 8])
+    const [custom, toggle] = useState(false)
     const groups = chapters(db)
     const list = db.questions.filter((q) => {
         const p = progress(db, q)
@@ -38,7 +42,12 @@ export function Setup({ db, start, data }) {
         if (mode === 7) {
             bank.sort((a, b) => priority(b) - priority(a))
         }
-        start(bank.slice(0, count || bank.length), mode, prefs)
+        const chosen = bank.slice(0, count || bank.length)
+        if (mode === 6 && custom) {
+            start(chosen, mode, { ...prefs, weights, total: chosen.reduce((n, q) => n + weights[q.type], 0) })
+        } else {
+            start(chosen, mode, prefs)
+        }
     }
     return (
         <>
@@ -88,14 +97,34 @@ export function Setup({ db, start, data }) {
                         />
                     </label>
                     <label className="line">
-                        试卷总分（每题等分）
-                        <input
-                            type="number"
-                            min="1"
-                            value={prefs.total}
-                            onChange={(e) => set({ ...prefs, total: +e.target.value })}
-                        />
+                        <input type="checkbox" checked={custom} onChange={() => toggle(!custom)} />
+                        按题型分配分值
                     </label>
+                    {custom ? (
+                        types.map((t, i) => (
+                            <label key={i} className="line">
+                                {t}
+                                <input
+                                    type="number"
+                                    min="1"
+                                    value={weights[i]}
+                                    onChange={(e) =>
+                                        weight(weights.map((v, j) => (i === j ? +e.target.value : v)))
+                                    }
+                                />
+                            </label>
+                        ))
+                    ) : (
+                        <label className="line">
+                            试卷总分（每题等分）
+                            <input
+                                type="number"
+                                min="1"
+                                value={prefs.total}
+                                onChange={(e) => set({ ...prefs, total: +e.target.value })}
+                            />
+                        </label>
+                    )}
                     <p>交卷后统一判分，主观题可自行修正。</p>
                 </>
             )}
@@ -131,17 +160,25 @@ export function Setup({ db, start, data }) {
 function chapters(db) {
     return db.subjects.flatMap((subject) => {
         const bank = db.questions.filter((q) => q.subject === subject.id)
-        return [...new Set(bank.map((q) => q.chapter))].map((chapter) => ({
-            subject,
-            chapter,
-            list: bank.filter((q) => q.chapter === chapter),
-        }))
+        const sets = new Map()
+        for (const q of bank) {
+            const key = JSON.stringify([q.folder || '', q.chapter])
+            if (!sets.has(key)) {
+                sets.set(key, { subject, chapter: q.chapter, list: [] })
+            }
+            sets.get(key).list.push(q)
+        }
+        return [...sets.values()]
     })
 }
-export function Library({ db, page, open, resume, start }) {
+export function Library({ db, page, open, resume, start, save }) {
+    const [path, enter] = useState('')
     const [tab, setTab] = useState(0)
     const all = db.questions.filter((q) => {
         const p = progress(db, q)
+        if (page === 1 && path) {
+            return q.folder === path || q.folder?.startsWith(path + '/')
+        }
         if (page === 2) {
             return p.due
         }
@@ -157,7 +194,7 @@ export function Library({ db, page, open, resume, start }) {
         <div className="stack">
             <div className="line">
                 {page === 1 && (
-                    <button className="soft" onClick={() => open('import')}>
+                    <button className="soft" onClick={() => open('import', path)}>
                         <FileUp />
                         导入题库
                     </button>
@@ -166,6 +203,7 @@ export function Library({ db, page, open, resume, start }) {
                     <Glass label="掌握程度" items={['待掌握', '已掌握']} index={tab} onPick={setTab} />
                 )}
                 <div className="grow" />
+                {all.length > 0 && <button onClick={() => open('print', all)}>打印 / PDF</button>}
                 <small>共 {all.length} 题</small>
                 <button
                     className="primary"
@@ -176,6 +214,7 @@ export function Library({ db, page, open, resume, start }) {
                     新建练习
                 </button>
             </div>
+            {page === 1 && <Folders {...{ db, save, path, enter }} />}
             {page === 1 && db.runs.length > 0 && (
                 <section className="panel">
                     <h2>进行中</h2>
@@ -200,7 +239,11 @@ export function Library({ db, page, open, resume, start }) {
                     <div className="line">
                         <Badge id={subject.id} />
                         <h3>{subject.name}</h3>
-                        <span className="grow">{chapter}</span>
+                        <span className="grow">
+                            {list[0].folder && list[0].folder + ' / '}
+                            {chapter}
+                        </span>
+                        {page === 1 && <button onClick={() => open('manage', list)}>管理</button>}
                         <small>{list.length} 题</small>
                         <button onClick={() => open('setup', { list })}>
                             练习
@@ -214,6 +257,7 @@ export function Library({ db, page, open, resume, start }) {
                                 <span className="tag">{types[q.type]}</span>
                                 <span className="grow">{q.text}</span>
                                 <small>错 {progress(db, q).wrong} 次</small>
+                                {page === 1 && <button onClick={() => open('manage', [q])}>编辑</button>}
                                 <button title="历史记录" onClick={() => open('history', q)}>
                                     <History />
                                 </button>
@@ -243,7 +287,10 @@ export function HistoryView({ db, logs, save }) {
                             <span className={x.ok ? 'yes' : 'no'}>{x.ok ? '正确' : '错误'}</span>　
                             {new Date(x.time).toLocaleString()} · {clock(x.seconds)}
                         </summary>
-                        <h3>{q.text}</h3>
+                        <h3>
+                            <MathText text={q.text} />
+                        </h3>
+                        <Pictures q={q} />
                         <p>你的答案　{display(q, x, x.value) || '未填写'}</p>
                         <b>参考答案　{display(q, x, q.answer) || '待补充'}</b>
                         <p>{q.why}</p>
@@ -264,6 +311,9 @@ export function HistoryView({ db, logs, save }) {
                                 <Sheet lines={x.ink} readonly />
                             </>
                         )}
+                        {x.sheets?.map((lines, i) => (
+                            <Sheet key={i} lines={lines} readonly />
+                        ))}
                         {x.note.length > 0 && (
                             <>
                                 <p>批注</p>
@@ -313,6 +363,7 @@ export function Statistics({ db, open }) {
                     ))}
                 </div>
             </div>
+            <Insights db={db} groups={chapters(db)} bars={bars} open={open} />
             <div className="panel">
                 <h2>练习记录</h2>
                 {[...new Set(db.logs.map((x) => x.run))].reverse().map((id) => {

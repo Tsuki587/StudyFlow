@@ -73,7 +73,8 @@ export function Glass({ items, index, onPick, vertical = false, label }) {
         move(pos.current !== null && !matchMedia('(prefers-reduced-motion: reduce)').matches)
         let width = el.clientWidth
         const observer = new ResizeObserver(() => {
-            if (width !== el.clientWidth) {
+            // 打印布局会隐藏整个侧栏，屏幕恢复显示时再计算玻璃。
+            if (el.getClientRects().length && width !== el.clientWidth) {
                 width = el.clientWidth
                 move(false)
             }

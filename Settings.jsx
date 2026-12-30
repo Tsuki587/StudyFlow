@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Glass } from './Glass'
 import { Plus, Download, Upload, Moon } from 'lucide-react'
-import { newData } from './model'
+import { valid, exportFile, snapshots } from './store'
+import { Services } from './Services'
 
 export function Exams({ db, save, open, data }) {
     const [rows, set] = useState(data ? [data] : [...db.subjects, { id: Date.now(), name: '', date: '' }])
@@ -42,46 +43,11 @@ export function Exams({ db, save, open, data }) {
     )
 }
 
-// 备份只包含当前空间。恢复前核对题目引用、笔迹和作答类型，避免覆盖后不能再打开。
-function valid(db) {
-    const array = (k) => Array.isArray(db[k])
-    if (
-        !Object.keys(newData())
-            .filter((k) => k !== 'goal')
-            .every(array)
-    ) {
-        return false
-    }
-    const subjects = new Set(db.subjects.map((s) => s.id))
-    const ids = new Set(db.questions.map((q) => q.id))
-    const ink = (lines) =>
-        Array.isArray(lines) && lines.every((l) => Array.isArray(l.points) && l.points.every(Array.isArray))
-    const item = (x) => ids.has(x.id) && typeof x.value === 'string' && ink(x.ink) && ink(x.note)
-    return (
-        db.subjects.every((s) => typeof s.name === 'string' && typeof s.date === 'string') &&
-        db.questions.every(
-            (q) =>
-                subjects.has(q.subject) &&
-                Array.isArray(q.opts) &&
-                typeof q.text === 'string' &&
-                typeof q.answer === 'string' &&
-                typeof q.chapter === 'string' &&
-                typeof q.why === 'string',
-        ) &&
-        db.logs.every((x) => item(x) && Number.isFinite(x.time)) &&
-        db.runs.every((r) => r.items[r.at] && r.items.every((x) => item(x) && Array.isArray(x.order)))
-    )
-}
-export function Settings({ pref, setPref, db, save, space, switchSpace, restore }) {
+export function Settings({ pref, setPref, db, save, space, switchSpace, restore, syncNow, status }) {
     const [msg, set] = useState('')
+    const [copies, list] = useState([])
     function backup() {
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(
-            new Blob([JSON.stringify({ version: 1, db })], { type: 'application/json' }),
-        )
-        link.download = 'StudyFlow-' + space + '-' + Date.now() + '.json'
-        link.click()
-        URL.revokeObjectURL(link.href)
+        exportFile('StudyFlow-' + space + '-' + Date.now() + '.json', { version: 1, db })
     }
     async function load(file) {
         try {
@@ -90,7 +56,7 @@ export function Settings({ pref, setPref, db, save, space, switchSpace, restore 
                 throw Error()
             }
             if (confirm('恢复会替换当前空间的题库和记录。确定继续？')) {
-                restore(copy.db)
+                await restore(copy.db)
                 set('已恢复 ' + copy.db.questions.length + ' 道题。')
             }
         } catch {
@@ -125,6 +91,31 @@ export function Settings({ pref, setPref, db, save, space, switchSpace, restore 
                         />
                         草稿纸放在左侧
                     </label>
+                </div>
+                <div className="line wrap">
+                    <label className="line">
+                        强调色
+                        <input
+                            type="color"
+                            value={pref.accent || '#326df4'}
+                            onChange={(e) => setPref({ ...pref, accent: e.target.value })}
+                        />
+                    </label>
+                    <button onClick={() => setPref({ ...pref, accent: '' })}>跟随主题</button>
+                    <button
+                        className="soft"
+                        onClick={() => {
+                            if (window.StudyDevice) {
+                                setPref({ ...pref, immersive: !pref.immersive })
+                            } else if (document.fullscreenElement) {
+                                document.exitFullscreen()
+                            } else {
+                                document.documentElement.requestFullscreen()
+                            }
+                        }}
+                    >
+                        {pref.immersive ? '退出沉浸模式' : '切换沉浸全屏'}
+                    </button>
                 </div>
                 <label className="line">
                     题目字号
@@ -169,11 +160,34 @@ export function Settings({ pref, setPref, db, save, space, switchSpace, restore 
                     items={['示例空间', '个人空间']}
                     label="学习空间"
                     index={space === 'demo' ? 0 : 1}
-                    onPick={(i) => switchSpace(i ? 'user' : 'demo')}
+                    onPick={(i) => {
+                        list([])
+                        set('')
+                        switchSpace(i ? 'user' : 'demo')
+                    }}
                 />
-                <p>两个空间分别保存在此浏览器中。清除浏览器数据前请先导出备份。</p>
-                <h3>多设备迁移</h3>
-                <p>自动同步尚未接入。可在另一台设备打开同一版本，再导入备份。恢复会替换所选空间。</p>
+                <p>两个空间各自保存在本机。卸载或清除应用数据前请导出备份。</p>
+                <h3>本地备份</h3>
+                <p>每天首次保存时自动备份。恢复前自动保存当前副本。</p>
+                <button className="soft" onClick={async () => list(await snapshots(space))}>
+                    查看本地快照
+                </button>
+                {copies.map((c, i) => (
+                    <div className="line" key={i}>
+                        <span className="grow">
+                            {c.date} · {c.reason || '自动备份'} · {c.db.questions.length} 题
+                        </span>
+                        <button
+                            onClick={() => {
+                                if (confirm('替换当前空间？')) {
+                                    restore(c.db)
+                                }
+                            }}
+                        >
+                            恢复
+                        </button>
+                    </div>
+                ))}
                 <div className="line">
                     <button className="soft" onClick={backup}>
                         <Download />
@@ -187,6 +201,7 @@ export function Settings({ pref, setPref, db, save, space, switchSpace, restore 
                 </div>
                 {msg && <p>{msg}</p>}
             </section>
+            <Services {...{ space, syncNow, status }} />
         </div>
     )
 }

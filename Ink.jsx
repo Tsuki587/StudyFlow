@@ -1,3 +1,4 @@
+import { shape, lasso, shift } from './Drawing'
 import { useRef, useLayoutEffect, useState } from 'react'
 import { Undo2, Redo2, Trash2, Eraser, PenTool, Highlighter, Hand } from 'lucide-react'
 
@@ -15,8 +16,9 @@ function paint(canvas, lines) {
     for (const line of lines) {
         ctx.globalCompositeOperation = line.tool === 2 ? 'destination-out' : 'source-over'
         ctx.strokeStyle = line.color
-        ctx.lineWidth = [line.size, 15, 24][line.tool]
-        ctx.globalAlpha = line.tool === 1 ? 0.32 : 1
+        ctx.lineWidth = line.tool === 1 ? 15 : line.tool === 2 ? 24 : line.size
+        ctx.setLineDash(line.tool === 6 ? [5, 4] : [])
+        ctx.globalAlpha = line.tool === 1 ? 0.32 : line.tool === 7 ? 0.56 : 1
         ctx.beginPath()
         line.points.forEach(([x, y]) => ctx.lineTo(x * w, y * h))
         ctx.stroke()
@@ -26,6 +28,10 @@ function paint(canvas, lines) {
 export function Sheet({ lines, change, pen, readonly = false }) {
     const ref = useRef()
     const active = useRef()
+    const selected = useRef([])
+    useLayoutEffect(() => {
+        selected.current = []
+    }, [pen?.tool, lines])
     useLayoutEffect(() => {
         const canvas = ref.current
         const observer = new ResizeObserver(() => paint(canvas, lines))
@@ -34,25 +40,50 @@ export function Sheet({ lines, change, pen, readonly = false }) {
         return () => observer.disconnect()
     }, [lines])
     function draw(e) {
-        const box = ref.current.getBoundingClientRect()
+        const canvas = ref.current
+        const box = canvas.getBoundingClientRect()
         const line = active.current
         line.points.push([(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height])
-        paint(ref.current, [...lines, line])
+        const points = shape(line.tool, line.points, box.width, box.height)
+        const next =
+            line.tool === 6 && selected.current.length
+                ? shift(lines, selected.current, points)
+                : [...lines, { ...line, points }]
+        paint(canvas, next)
+        return next
     }
     function down(e) {
-        if (!e.isPrimary || (pen.only && e.pointerType === 'touch')) {
+        if (active.current?.pointer === 'pen' && e.pointerType === 'touch') {
+            return
+        }
+        if (!e.isPrimary) {
+            active.current = null
+            paint(ref.current, lines)
+            return
+        }
+        if (pen.only && e.pointerType === 'touch') {
             return
         }
         ref.current.setPointerCapture(e.pointerId)
-        active.current = { ...pen, points: [] }
+        active.current = { ...pen, points: [], pointer: e.pointerType, id: e.pointerId }
         draw(e)
     }
     function end(e) {
-        if (!ref.current.hasPointerCapture(e.pointerId)) {
+        if (active.current?.id !== e.pointerId || !ref.current.hasPointerCapture(e.pointerId)) {
             return
         }
-        draw(e)
-        change([...lines, active.current])
+        const next = draw(e)
+        if (pen.tool === 6 && !selected.current.length) {
+            selected.current = lasso(lines, active.current.points)
+            paint(
+                ref.current,
+                lines.map((l) =>
+                    selected.current.includes(l) ? { ...l, color: '#41ad9e', size: l.size + 2 } : l,
+                ),
+            )
+        } else {
+            change(next)
+        }
         active.current = null
     }
     const events = readonly
@@ -60,12 +91,15 @@ export function Sheet({ lines, change, pen, readonly = false }) {
         : {
               onPointerDown: down,
               onPointerMove: (e) => {
-                  if (ref.current.hasPointerCapture(e.pointerId)) {
+                  if (active.current?.id === e.pointerId && ref.current.hasPointerCapture(e.pointerId)) {
                       draw(e)
                   }
               },
               onPointerUp: end,
-              onPointerCancel: () => paint(ref.current, lines),
+              onPointerCancel: () => {
+                  active.current = null
+                  paint(ref.current, lines)
+              },
           }
     return <canvas ref={ref} className={readonly ? 'past' : ''} {...events} />
 }
@@ -86,6 +120,17 @@ export function Tools({ lines, change, pen, setPen, paper, setPaper }) {
                     <Icon />
                 </button>
             ))}
+            <select
+                aria-label="绘图工具"
+                value={pen.tool}
+                onChange={(e) => setPen({ ...pen, tool: +e.target.value })}
+            >
+                {[...names, '直线', '矩形', '圆形', '套索', '铅笔'].map((v, i) => (
+                    <option value={i} key={v}>
+                        {v}
+                    </option>
+                ))}
+            </select>
             <input
                 aria-label="笔迹颜色"
                 type="color"

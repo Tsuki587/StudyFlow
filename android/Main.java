@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.webkit.*;
+import android.view.View;
 import android.widget.Toast;
 import java.io.*;
 import java.net.URL;
@@ -152,6 +153,12 @@ public class Main extends Activity {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json");
             intent.putExtra(Intent.EXTRA_TITLE, name);
             runOnUiThread(() -> startActivityForResult(intent, SAVE));
+        }
+
+        @JavascriptInterface public void immersive(boolean on) {
+            int flags = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+            runOnUiThread(() -> view.setSystemUiVisibility(on ? flags : View.SYSTEM_UI_FLAG_VISIBLE));
         }
 
         @JavascriptInterface public void printPage() {

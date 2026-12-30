@@ -1,3 +1,5 @@
+import { Pad } from './Drawing'
+import { MathText, Pictures } from './Documents'
 import { useEffect, useState, useRef } from 'react'
 import {
     Star,
@@ -48,7 +50,7 @@ function Choices({ q, item, locked, show, change }) {
         return (
             <button key={idx} disabled={locked} className={'option ' + style} onClick={() => pick(v)}>
                 <b>{letters[i]}</b>
-                {q.opts[idx]}
+                <MathText text={q.opts[idx]} />
             </button>
         )
     })
@@ -62,6 +64,7 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
         size: 2,
         only: false,
     })
+    const [page, setPage] = useState(0)
     const [paper, setPaper] = useState(0)
     const [annotate, setAnnotate] = useState(false)
     const [ratio, setRatio] = useState(50)
@@ -101,14 +104,22 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
         return () => clearTimeout(id)
     }, [auto])
     function change(lines) {
-        item[part] = lines
-        if (log) {
-            log[part] = lines
+        if (page && !annotate) {
+            item.sheets[page - 1] = lines
+            if (log) {
+                log.sheets = item.sheets
+            }
+        } else {
+            item[part] = lines
+            if (log) {
+                log[part] = lines
+            }
         }
         save()
     }
     function step(i) {
         setAuto(false)
+        setPage(0)
         run.at = i
         setReveal(-1)
         setAnnotate(false)
@@ -140,7 +151,13 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
         const x = ((e.clientX - rect.left) / rect.width) * 100
         setRatio(Math.min(68, Math.max(32, pref.left ? 100 - x : x)))
     }
-    const tools = <Tools key={q.id + part} {...{ pen, setPen, paper, setPaper, change }} lines={item[part]} />
+    const tools = (
+        <Tools
+            key={q.id + part + page}
+            {...{ pen, setPen, paper, setPaper, change }}
+            lines={page && !annotate ? item.sheets[page - 1] : item[part]}
+        />
+    )
     const numbers = run.items.map((it, i) => (
         <button
             key={i}
@@ -207,8 +224,9 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                                 <small>{q.chapter}</small>
                             </div>
                             <h3>
-                                {run.at + 1}. {q.text}
+                                {run.at + 1}. <MathText text={q.text} />
                             </h3>
+                            <Pictures q={q} />
                             <Choices
                                 {...{ q, item, show }}
                                 locked={show}
@@ -228,8 +246,14 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                                         {log.ok ? '回答正确' : '回答错误 · 已加入错题本'}
                                     </h3>
                                 )}
-                                <b>参考答案　{display(q, item, q.answer) || '待补充'}</b>
-                                <p>{q.why || '暂无解析'}</p>
+                                <b>
+                                    参考答案　
+                                    <MathText text={display(q, item, q.answer) || '待补充'} />
+                                </b>
+                                {q.ai && <small>AI 生成 · 请核对</small>}
+                                <p>
+                                    <MathText text={q.why || '暂无解析'} />
+                                </p>
                                 {log && q.type === 3 && (
                                     <button
                                         className="soft"
@@ -307,9 +331,7 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                         </div>
                         <section className="paper grow">
                             {tools}
-                            <div className={'sheet paper' + paper}>
-                                <Sheet lines={item.ink} {...{ pen, change }} />
-                            </div>
+                            <Pad key={q.id} {...{ item, log, save, pen, change, paper, page, setPage }} />
                         </section>
                     </>
                 )}

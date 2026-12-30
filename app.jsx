@@ -1,3 +1,6 @@
+import { Manage, PrintBook } from './Organize'
+import { loadSpace, store, preserve } from './store'
+import { Assistant, useSync } from './Services'
 import { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -18,7 +21,7 @@ import {
     PanelLeft,
     Timer,
 } from 'lucide-react'
-import { demoData, newData, makeRun, correct, record, percent, clock } from './model'
+import { makeRun, correct, record, percent, clock } from './model'
 import { Home } from './Home'
 import { Glass } from './Glass'
 import { Practice } from './Practice'
@@ -26,10 +29,13 @@ import { Library, Setup, Statistics, HistoryView } from './Library'
 import { Exams, Settings } from './Settings'
 import { Importer } from './Import'
 import './style.css'
+import './extra.css'
 
 const titles = ['学习首页', '我的题库', '智能复习', '错题本', '我的收藏', '学习统计', '设置']
 const icons = [House, LibraryBig, CalendarCheck2, BookmarkX, Star, ChartColumn]
 const heads = {
+    manage: '编辑与移动',
+    print: '打印预览',
     setup: '新建练习',
     exam: '考试倒计时',
     import: '导入题库',
@@ -44,6 +50,7 @@ const heads = {
 const initial = { theme: 0, dark: false, font: 18, spacing: 1.7, split: true, left: false }
 const spaceKey = 'studyflow.space'
 const prefKey = 'studyflow.pref'
+const firstSpace = JSON.parse(localStorage.getItem(spaceKey)) || (window.StudyDevice ? 'user' : 'demo')
 
 // 保存当前空间，不把演示记录混进个人学习统计。
 function persist(key, value) {
@@ -53,16 +60,6 @@ function persist(key, value) {
         alert('本地保存失败，请在设置中导出备份，避免记录丢失。')
     }
 }
-function load(space) {
-    const key = 'studyflow.' + space
-    if (localStorage.getItem(key)) {
-        return JSON.parse(localStorage.getItem(key))
-    }
-    const db = space === 'demo' ? demoData() : newData()
-    persist(key, db)
-    return db
-}
-
 function Side({ page, go, space, open }) {
     return (
         <aside>
@@ -125,7 +122,7 @@ function Popup({ name, data, api }) {
                 }
             }}
         >
-            <div className="stack popup">
+            <div className={'stack popup ' + (name === 'ai' ? 'assistant' : '')}>
                 <div className="line">
                     <h2>{heads[name]}</h2>
                     <div className="grow" />
@@ -143,7 +140,9 @@ function Popup({ name, data, api }) {
                 )}
                 {name === 'exam' && <Exams {...api} data={data} />}
                 {name === 'setup' && <Setup {...api} data={data} />}
-                {name === 'import' && <Importer {...api} />}
+                {name === 'import' && <Importer {...api} path={data || ''} />}
+                {name === 'manage' && <Manage {...api} data={data} />}
+                {name === 'print' && <PrintBook {...api} data={data} />}
                 {name === 'card' && <div className="grid">{data}</div>}
                 {name === 'hand' && (
                     <>
@@ -156,21 +155,16 @@ function Popup({ name, data, api }) {
                         </button>
                     </>
                 )}
-                {name === 'ai' && (
-                    <>
-                        <Sparkles size={42} className="accent" />
-                        <h3>AI 讲解 · 预留功能</h3>
-                        <p>尚未连接模型。本地题库和笔迹不会发送给 AI 服务。</p>
-                    </>
-                )}
+                {name === 'ai' && <Assistant {...api} />}
                 {name === 'result' && (
                     <>
                         {data.mode === 6 && (
                             <h2>
                                 得分{' '}
-                                {((data.prefs.total * logs.filter((x) => x.ok).length) / logs.length).toFixed(
-                                    1,
-                                )}
+                                {(data.prefs.weights
+                                    ? logs.reduce((s, x) => s + (x.ok ? x.points : 0), 0)
+                                    : (data.prefs.total * logs.filter((x) => x.ok).length) / logs.length
+                                ).toFixed(1)}
                                 / {data.prefs.total}
                             </h2>
                         )}
@@ -196,10 +190,13 @@ function Popup({ name, data, api }) {
 }
 
 // 当前练习由 run 引用，退出只移除视图，结束才归档。所有修改通过 save 落盘。
-function App() {
-    const [space, setSpace] = useState(() => JSON.parse(localStorage.getItem(spaceKey)) || 'demo')
-    const [db, setDb] = useState(() => load(space))
+function App({ initialDb }) {
+    const [space, setSpace] = useState(firstSpace)
+    const [db, setDb] = useState(initialDb)
     const [pref, update] = useState(() => JSON.parse(localStorage.getItem(prefKey)) || initial)
+    useEffect(() => {
+        window.StudyDevice?.immersive(!!pref.immersive)
+    }, [pref.immersive])
     const [page, go] = useState(0)
     const [mini, collapse] = useState(false)
     const [modal, show] = useState({})
@@ -216,17 +213,34 @@ function App() {
     }
     function save() {
         setDb({ ...db })
-        persist('studyflow.' + space, db)
+        store(space, db)
     }
-    function switchSpace(id) {
+    async function switchSpace(id) {
+        const next = await loadSpace(id)
         setSpace(id)
         persist(spaceKey, id)
-        setDb(load(id))
+        setDb(next)
     }
-    function restore(copy) {
-        persist('studyflow.' + space, copy)
+    async function restore(copy) {
+        await preserve(space, db, '恢复或同步前')
+        await store(space, copy)
         setDb(copy)
     }
+    const service = useSync(db, space, Boolean(run || modal.name), restore)
+    useEffect(() => {
+        window.studyBack = () => {
+            if (modal.name) {
+                open('')
+            } else if (run) {
+                leave()
+            } else if (page) {
+                go(0)
+            } else {
+                return false
+            }
+            return true
+        }
+    })
     function resume(r) {
         db.runs = [r, ...db.runs.filter((x) => x.id !== r.id)]
         setRun(r)
@@ -244,7 +258,10 @@ function App() {
         if (r.mode === 6) {
             for (const item of r.items) {
                 const q = db.questions.find((x) => x.id === item.id)
-                db.logs.push(record(r, item, q.type < 4 && !!q.answer && correct(q, item.value)))
+                db.logs.push({
+                    ...record(r, item, q.type < 4 && !!q.answer && correct(q, item.value)),
+                    points: r.prefs.weights?.[q.type],
+                })
             }
         }
         db.runs = db.runs.filter((x) => x.id !== r.id)
@@ -267,6 +284,7 @@ function App() {
         return () => clearInterval(id)
     }, [run, db.logs, timer.until])
     const api = {
+        ...service,
         db,
         save,
         open,
@@ -284,7 +302,10 @@ function App() {
         restore,
     }
     return (
-        <div className={'app t' + pref.theme + (pref.dark ? ' dark' : '') + (mini ? ' mini' : '')}>
+        <div
+            style={pref.accent ? { '--blue': pref.accent } : undefined}
+            className={'app t' + pref.theme + (pref.dark ? ' dark' : '') + (mini ? ' mini' : '')}
+        >
             {run ? (
                 <Practice {...api} />
             ) : (
@@ -330,4 +351,10 @@ function App() {
         </div>
     )
 }
-createRoot(document.getElementById('root')).render(<App />)
+loadSpace(firstSpace)
+    .then((initialDb) => {
+        createRoot(document.getElementById('root')).render(<App initialDb={initialDb} />)
+    })
+    .catch((e) => {
+        document.getElementById('root').textContent = '学习数据无法读取，请检查本地存储权限。' + e.message
+    })

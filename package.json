@@ -1,21 +1,27 @@
 {
     "name": "studyflow",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "private": true,
     "type": "module",
     "scripts": {
         "build": "node build.mjs",
-        "test": "node test.mjs"
+        "test": "node test.mjs && node ocr-test.mjs && node integration.mjs"
     },
     "dependencies": {
+        "@tesseract.js-data/chi_sim": "1.0.0",
+        "@tesseract.js-data/eng": "1.0.0",
+        "cfb": "1.2.2",
         "esbuild": "0.28.2",
         "fflate": "0.8.4",
+        "idb-keyval": "6.3.0",
+        "katex": "0.19.6",
         "lucide-react": "0.468.0",
         "pdfjs-dist": "4.10.38",
         "playwright-core": "1.66.1",
         "prettier": "3.10.3",
         "react": "19.3.1",
-        "react-dom": "19.3.1"
+        "react-dom": "19.3.1",
+        "tesseract.js": "6.0.1"
     },
     "devDependencies": {
         "gifenc": "^1.0.3",
