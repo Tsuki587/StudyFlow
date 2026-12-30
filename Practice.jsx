@@ -1,0 +1,319 @@
+import { useEffect, useState, useRef } from 'react'
+import {
+    Star,
+    ArrowLeft,
+    ChevronRight,
+    ChevronLeft,
+    LayoutGrid,
+    History,
+    Flag,
+    PenLine,
+    Sparkles,
+    GripVertical,
+} from 'lucide-react'
+import { Glass } from './Glass'
+import { Sheet, Tools } from './Ink'
+import { modes, progress, types, letters, correct, record, clock } from './model'
+
+// 选项打乱后按展示顺序转换答案，切换题目后仍沿用本次顺序。
+export function display(q, item, value) {
+    if (!q.opts.length || !item.order) {
+        return value
+    }
+    return item.order.map((idx, i) => (value.includes(letters[idx]) ? letters[i] : '')).join('')
+}
+
+function Choices({ q, item, locked, show, change }) {
+    if (!q.opts.length) {
+        return (
+            <textarea
+                placeholder={q.type === 3 ? '输入答案' : '输入答案或在草稿区手写作答'}
+                disabled={locked}
+                value={item.value}
+                onChange={(e) => change(e.target.value)}
+            />
+        )
+    }
+    function pick(v) {
+        const val = item.value.includes(v) ? item.value.replace(v, '') : [...item.value, v].sort().join('')
+        change(q.type === 1 ? val : v)
+    }
+    return item.order.map((idx, i) => {
+        const v = letters[idx]
+        const chosen = item.value.includes(v)
+        let style = chosen ? 'chosen' : ''
+        if (show && q.answer) {
+            style = q.answer.includes(v) ? 'right' : chosen ? 'wrong' : ''
+        }
+        return (
+            <button key={idx} disabled={locked} className={'option ' + style} onClick={() => pick(v)}>
+                <b>{letters[i]}</b>
+                {q.opts[idx]}
+            </button>
+        )
+    })
+}
+
+// 练习在提交后展示解析，模考交卷才批改，主观题显示参考答案后自评。
+export function Practice({ db, run, leave, save, open: popup, pref, setPref, finish }) {
+    const [pen, setPen] = useState({
+        tool: 0,
+        color: pref.dark ? '#78baff' : '#285fe8',
+        size: 2,
+        only: false,
+    })
+    const [paper, setPaper] = useState(0)
+    const [annotate, setAnnotate] = useState(false)
+    const [ratio, setRatio] = useState(50)
+    const [reveal, setReveal] = useState(-1)
+    const box = useRef()
+    const item = run.items[run.at]
+    const q = db.questions.find((x) => x.id === item.id)
+    const log = db.logs.find((x) => x.run === run.id && x.id === q.id)
+    const exam = run.mode === 6
+    const read = run.mode === 2
+    const show = Boolean(log) || read || reveal === run.at
+    const last = run.at === run.items.length - 1
+    const history = progress(db, q).history
+    const remaining = Math.ceil((run.end - Date.now()) / 1000)
+    const split = pref.split && !annotate
+    const part = annotate ? 'note' : 'ink'
+    const subject = db.subjects.find((s) => s.id === q.subject)
+    useEffect(() => {
+        if (exam && remaining <= 0) {
+            finish(run)
+        }
+    }, [remaining, exam])
+    useEffect(() => {
+        box.current.querySelector('.scroll').scrollTop = 0
+    }, [item])
+    // 自动前进时留出阅读解析的时间，在当前题上可取消。
+    const [auto, setAuto] = useState(false)
+    function open(name, data) {
+        setAuto(false)
+        popup(name, data)
+    }
+    useEffect(() => {
+        if (!auto) {
+            return
+        }
+        const id = setTimeout(() => step(run.at + 1), 3000)
+        return () => clearTimeout(id)
+    }, [auto])
+    function change(lines) {
+        item[part] = lines
+        if (log) {
+            log[part] = lines
+        }
+        save()
+    }
+    function step(i) {
+        setAuto(false)
+        run.at = i
+        setReveal(-1)
+        setAnnotate(false)
+        save()
+    }
+    function grade(ok) {
+        db.logs.push(record(run, item, ok))
+        if (run.prefs.auto && !last && ok) {
+            setAuto(true)
+        }
+        save()
+    }
+    function submit() {
+        if (q.type >= 4 || !q.answer) {
+            setReveal(run.at)
+        } else {
+            grade(correct(q, item.value))
+        }
+    }
+    function mark(list) {
+        db[list] = db[list].includes(q.id) ? db[list].filter((x) => x !== q.id) : [...db[list], q.id]
+        save()
+    }
+    function move(e) {
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+            return
+        }
+        const rect = box.current.getBoundingClientRect()
+        const x = ((e.clientX - rect.left) / rect.width) * 100
+        setRatio(Math.min(68, Math.max(32, pref.left ? 100 - x : x)))
+    }
+    const tools = <Tools key={q.id + part} {...{ pen, setPen, paper, setPaper, change }} lines={item[part]} />
+    const numbers = run.items.map((it, i) => (
+        <button
+            key={i}
+            className={i === run.at ? 'primary' : it.value ? 'soft' : ''}
+            onClick={() => {
+                step(i)
+                open('')
+            }}
+        >
+            {i + 1}
+        </button>
+    ))
+    return (
+        <div className="practice">
+            <header>
+                <button title="保存并退出" onClick={leave}>
+                    <ArrowLeft />
+                </button>
+                <b>{subject.name}</b>
+                <small>{modes[run.mode]}</small>
+                <button onClick={() => open('card', numbers)}>
+                    <LayoutGrid />
+                    {run.at + 1} / {run.items.length}
+                </button>
+                <div className="grow" />
+                {(exam || !run.prefs.hideTime) && (
+                    <b className="digits">{exam ? clock(Math.max(remaining, 0)) : clock(item.seconds)}</b>
+                )}
+                <Glass
+                    items={['全屏', '分屏']}
+                    index={+split}
+                    label="布局"
+                    onPick={(i) => {
+                        setAnnotate(false)
+                        setPref({ ...pref, split: !!i })
+                    }}
+                />
+                <button
+                    title="批注"
+                    className={annotate ? 'soft' : ''}
+                    onClick={() => setAnnotate(!annotate)}
+                >
+                    <PenLine />
+                    批注
+                </button>
+                <button
+                    className={db.stars.includes(q.id) ? 'gold' : ''}
+                    title="收藏"
+                    onClick={() => mark('stars')}
+                >
+                    <Star />
+                </button>
+                <button title="AI 助手" onClick={() => open('ai')}>
+                    <Sparkles />
+                </button>
+            </header>
+            <div className={'workspace ' + (pref.left ? 'reverse' : '')} ref={box}>
+                <section className="problem" style={{ width: split ? ratio + '%' : '100%' }}>
+                    {annotate && tools}
+                    <div className="scroll">
+                        <div className="question" style={{ fontSize: pref.font, lineHeight: pref.spacing }}>
+                            <div className="line">
+                                <span className="tag">{types[q.type]}</span>
+                                <small>{q.chapter}</small>
+                            </div>
+                            <h3>
+                                {run.at + 1}. {q.text}
+                            </h3>
+                            <Choices
+                                {...{ q, item, show }}
+                                locked={show}
+                                change={(value) => {
+                                    item.value = value
+                                    save()
+                                }}
+                            />
+                            {(annotate || item.note.length > 0) && (
+                                <Sheet lines={item.note} {...{ pen, change }} readonly={!annotate} />
+                            )}
+                        </div>
+                        {show && (
+                            <article>
+                                {log && (
+                                    <h3 className={log.ok ? 'yes' : 'no'}>
+                                        {log.ok ? '回答正确' : '回答错误 · 已加入错题本'}
+                                    </h3>
+                                )}
+                                <b>参考答案　{display(q, item, q.answer) || '待补充'}</b>
+                                <p>{q.why || '暂无解析'}</p>
+                                {log && q.type === 3 && (
+                                    <button
+                                        className="soft"
+                                        onClick={() => {
+                                            log.ok = !log.ok
+                                            save()
+                                        }}
+                                    >
+                                        修正判分
+                                    </button>
+                                )}
+                            </article>
+                        )}
+                        <div className="line wrap">
+                            <button onClick={() => open('history', q)}>
+                                <History />
+                                历史记录 ({history.length})
+                            </button>
+                            <button
+                                className={db.unsure.includes(q.id) ? 'soft' : ''}
+                                onClick={() => mark('unsure')}
+                            >
+                                <Flag />
+                                不熟悉
+                            </button>
+                        </div>
+                    </div>
+                    <footer>
+                        <button disabled={!run.at} onClick={() => step(run.at - 1)}>
+                            <ChevronLeft />
+                            上一题
+                        </button>
+                        <div className="grow" />
+                        {auto && (
+                            <button className="soft" onClick={() => setAuto(false)}>
+                                取消自动前进
+                            </button>
+                        )}
+                        {!show && !exam && (
+                            <button className="primary" disabled={q.type < 4 && !item.value} onClick={submit}>
+                                {q.type >= 4 || !q.answer ? '查看答案' : '提交答案'}
+                            </button>
+                        )}
+                        {show && !log && !read && (
+                            <>
+                                <button className="no" onClick={() => grade(false)}>
+                                    答错了
+                                </button>
+                                <button className="primary" onClick={() => grade(true)}>
+                                    答对了
+                                </button>
+                            </>
+                        )}
+                        {(log || read || exam) && (
+                            <button
+                                className="primary"
+                                onClick={() =>
+                                    last ? (exam ? open('hand', run) : finish(run)) : step(run.at + 1)
+                                }
+                            >
+                                {last ? (exam ? '交卷' : '结束练习') : '下一题'}
+                                <ChevronRight />
+                            </button>
+                        )}
+                    </footer>
+                </section>
+                {split && (
+                    <>
+                        <div
+                            className="divider"
+                            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                            onPointerMove={move}
+                        >
+                            <GripVertical />
+                        </div>
+                        <section className="paper grow">
+                            {tools}
+                            <div className={'sheet paper' + paper}>
+                                <Sheet lines={item.ink} {...{ pen, change }} />
+                            </div>
+                        </section>
+                    </>
+                )}
+            </div>
+        </div>
+    )
+}

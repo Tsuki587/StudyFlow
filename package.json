@@ -1,0 +1,24 @@
+{
+    "name": "studyflow",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "node build.mjs",
+        "test": "node test.mjs"
+    },
+    "dependencies": {
+        "esbuild": "0.28.2",
+        "fflate": "0.8.4",
+        "lucide-react": "0.468.0",
+        "pdfjs-dist": "4.10.38",
+        "playwright-core": "1.66.1",
+        "prettier": "3.10.3",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+    },
+    "devDependencies": {
+        "gifenc": "^1.0.3",
+        "pngjs": "^7.0.0"
+    }
+}
