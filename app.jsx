@@ -26,7 +26,7 @@ import { makeRun, correct, record, percent, clock } from './model'
 import { Home } from './Home'
 import { Glass } from './Glass'
 import { Practice } from './Practice'
-import { Library, Setup, Statistics, HistoryView } from './Library'
+import { Library, Setup, Statistics, HistoryView, Chapter } from './Library'
 import { Exams, Settings } from './Settings'
 import { Importer } from './Import'
 import './style.css'
@@ -52,6 +52,7 @@ const titles = [
 const icons = [House, LibraryBig, CalendarCheck2, BookmarkX, Star, ChartColumn]
 const heads = {
     manage: '编辑与移动',
+    chapter: '章节题目',
     print: '打印预览',
     setup: '新建练习',
     exam: '考试倒计时',
@@ -166,6 +167,7 @@ function Popup({ name, data, api }) {
                 {name === 'exam' && <Exams {...api} data={data} />}
                 {name === 'setup' && <Setup {...api} data={data} />}
                 {name === 'import' && <Importer {...api} path={data || ''} />}
+                {name === 'chapter' && <Chapter {...api} data={data} expanded />}
                 {name === 'manage' && <Manage {...api} data={data} />}
                 {name === 'print' && <PrintBook {...api} data={data} />}
                 {name === 'card' && <div className="grid">{data}</div>}

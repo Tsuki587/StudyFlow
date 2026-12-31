@@ -1,4 +1,6 @@
-import { Folders, Insights } from './Organize'
+import { Insights } from './Organize'
+import { Shelf } from './Shelf'
+import { within } from './folders'
 import { MathText, Pictures } from './Documents'
 import { useState } from 'react'
 import { ArrowRight, ChevronRight, FileUp, History, Plus } from 'lucide-react'
@@ -171,13 +173,54 @@ function chapters(db) {
         return [...sets.values()]
     })
 }
-export function Library({ db, page, open, resume, start, save }) {
+// 网格点击题册和列表展开章节使用同一组练习、编辑与历史入口。
+export function Chapter({ db, page, open, start, data, expanded }) {
+    const { subject, chapter, list } = data
+    return (
+        <section className="panel chapterPanel">
+            <div className="line wrap">
+                <Badge id={subject.id} />
+                <h3>{subject.name}</h3>
+                <span className="grow">
+                    {list[0].folder && list[0].folder + ' / '}
+                    {chapter}
+                </span>
+                {page === 1 && <button onClick={() => open('manage', list)}>管理</button>}
+                <small>{list.length} 题</small>
+                <button onClick={() => open('setup', { list })}>
+                    练习
+                    <ChevronRight />
+                </button>
+            </div>
+            <details open={expanded || page !== 1}>
+                <summary>题目列表</summary>
+                {list.map((q) => (
+                    <div className="row" key={q.id}>
+                        <span className="tag">{types[q.type]}</span>
+                        <span className="grow">{q.text}</span>
+                        <small>错 {progress(db, q).wrong} 次</small>
+                        {page === 1 && <button onClick={() => open('manage', [q])}>编辑</button>}
+                        <button title="历史记录" onClick={() => open('history', q)}>
+                            <History />
+                        </button>
+                        <button className="soft" onClick={() => start([q], 0, {})}>
+                            练习
+                        </button>
+                    </div>
+                ))}
+            </details>
+        </section>
+    )
+}
+
+export function Library({ db, page, open, resume, start, save, scope, pref, setPref }) {
+    const grid = !pref.listLibrary
     const [path, enter] = useState('')
     const [tab, setTab] = useState(0)
     const all = db.questions.filter((q) => {
         const p = progress(db, q)
         if (page === 1 && path) {
-            return q.folder === path || q.folder?.startsWith(path + '/')
+            return within(q.folder, path)
         }
         if (page === 2) {
             return p.due
@@ -190,9 +233,10 @@ export function Library({ db, page, open, resume, start, save }) {
         }
         return true
     })
+    const groups = chapters({ ...db, questions: all })
     return (
         <div className="stack">
-            <div className="line">
+            <div className="line wrap">
                 {page === 1 && (
                     <button className="soft" onClick={() => open('import', path)}>
                         <FileUp />
@@ -214,7 +258,12 @@ export function Library({ db, page, open, resume, start, save }) {
                     新建练习
                 </button>
             </div>
-            {page === 1 && <Folders {...{ db, save, path, enter }} />}
+            {page === 1 && (
+                <Shelf
+                    {...{ db, scope, save, open, path, enter, groups, grid }}
+                    switchView={() => setPref({ ...pref, listLibrary: grid })}
+                />
+            )}
             {page === 1 && db.runs.length > 0 && (
                 <section className="panel">
                     <h2>进行中</h2>
@@ -234,42 +283,9 @@ export function Library({ db, page, open, resume, start, save }) {
                     ))}
                 </section>
             )}
-            {chapters({ ...db, questions: all }).map(({ subject, chapter, list }, i) => (
-                <section className="panel" key={i}>
-                    <div className="line">
-                        <Badge id={subject.id} />
-                        <h3>{subject.name}</h3>
-                        <span className="grow">
-                            {list[0].folder && list[0].folder + ' / '}
-                            {chapter}
-                        </span>
-                        {page === 1 && <button onClick={() => open('manage', list)}>管理</button>}
-                        <small>{list.length} 题</small>
-                        <button onClick={() => open('setup', { list })}>
-                            练习
-                            <ChevronRight />
-                        </button>
-                    </div>
-                    <details open={page !== 1}>
-                        <summary>题目列表</summary>
-                        {list.map((q) => (
-                            <div className="row" key={q.id}>
-                                <span className="tag">{types[q.type]}</span>
-                                <span className="grow">{q.text}</span>
-                                <small>错 {progress(db, q).wrong} 次</small>
-                                {page === 1 && <button onClick={() => open('manage', [q])}>编辑</button>}
-                                <button title="历史记录" onClick={() => open('history', q)}>
-                                    <History />
-                                </button>
-                                <button className="soft" onClick={() => start([q], 0, {})}>
-                                    练习
-                                </button>
-                            </div>
-                        ))}
-                    </details>
-                </section>
-            ))}
-            {!all.length && <p className="panel">这里暂时没有题目。</p>}
+            {(page !== 1 || !grid) &&
+                groups.map((data) => <Chapter key={data.list[0].id} {...{ data, db, page, open, start }} />)}
+            {page !== 1 && !all.length && <p className="panel">这里暂时没有题目。</p>}
         </div>
     )
 }

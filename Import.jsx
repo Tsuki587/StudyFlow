@@ -397,7 +397,7 @@ export function Importer({ db, save, open, path }) {
         const base = Date.now()
         // 原始文件、临时页链接与编辑记录只留在预览，避免进入同步文件。
         db.questions.push(
-            ...list.map(({ source, ...q }, i) => ({ ...q, id: base + i, subject, folder: path })),
+            ...list.map(({ source, ...q }, i) => ({ ...q, id: base + i, subject, folder: path, imported: base })),
         )
         save()
         open('')

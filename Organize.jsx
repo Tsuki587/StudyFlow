@@ -1,64 +1,11 @@
 import { useState } from 'react'
-import { Folder, FolderPlus, FileDown, PenLine, Trash2, Printer } from 'lucide-react'
+import { FileDown, Trash2, Printer } from 'lucide-react'
 import { Editor } from './Import'
 import { Sheet } from './Ink'
 import { MathText, Pictures } from './Documents'
 import { exportFile, preserve } from './store'
 import { day, percent, days, progress, letters, newData } from './model'
-
-// 文件夹采用相对路径。移动文件夹只改路径前缀，不改变题目 ID 或历史作答。
-export function Folders({ db, save, path, enter }) {
-    const dirs = db.folders || []
-    const children = dirs.filter((d) => d.split('/').slice(0, -1).join('/') === path)
-    function add() {
-        const name = prompt('新文件夹名称')?.trim()
-        if (!name || name.includes('/')) {
-            return
-        }
-        db.folders = [...new Set([...dirs, [path, name].filter(Boolean).join('/')])]
-        save()
-    }
-    function rename() {
-        const dest = prompt('新的完整路径，用 / 分隔层级', path)?.trim()
-        if (!dest || dest === path || dest.startsWith(path + '/')) {
-            return
-        }
-        const move = (v) => (v === path || v?.startsWith(path + '/') ? dest + v.slice(path.length) : v)
-        const parents = dest.split('/').map((_, i, a) => a.slice(0, i + 1).join('/'))
-        db.folders = [...new Set([...dirs.map(move), ...parents])]
-        db.questions.forEach((q) => (q.folder = move(q.folder || '')))
-        enter(dest)
-        save()
-    }
-    return (
-        <div className="line trail">
-            <button className={!path ? 'soft' : ''} onClick={() => enter('')}>
-                所有题库
-            </button>
-            {path &&
-                path.split('/').map((v, i, a) => (
-                    <button key={i} onClick={() => enter(a.slice(0, i + 1).join('/'))}>
-                        / {v}
-                    </button>
-                ))}
-            {path && (
-                <button title="重命名或移动文件夹" onClick={rename}>
-                    <PenLine />
-                </button>
-            )}
-            {children.map((d) => (
-                <button key={d} className="folder" onClick={() => enter(d)}>
-                    <Folder />
-                    {d.split('/').at(-1)}
-                </button>
-            ))}
-            <button title="新建文件夹" onClick={add}>
-                <FolderPlus />
-                新建文件夹
-            </button>
-        </div>
-    )
-}
+import { paths } from './folders'
 
 export function Manage({ db, data, save, open, scope }) {
     const [first] = data
@@ -120,7 +67,7 @@ export function Manage({ db, data, save, open, scope }) {
                 文件夹
                 <select value={folder} onChange={(e) => move(e.target.value)}>
                     <option value="">根目录</option>
-                    {db.folders?.map((f) => (
+                    {paths(db).map((f) => (
                         <option key={f}>{f}</option>
                     ))}
                 </select>

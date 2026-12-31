@@ -76,7 +76,7 @@ export function merge(base, local, remote, preferRemote) {
         conflicts.push(key)
         return preferRemote ? c : b
     }
-    for (const key of ['subjects', 'questions', 'logs', 'runs', 'stars', 'unsure', 'folders']) {
+    for (const key of ['subjects', 'questions', 'logs', 'runs', 'stars', 'unsure', 'folders', 'folderInfo']) {
         function index(data) {
             return new Map(
                 (data[key] || []).map((x) => [key === 'logs' ? x.run + '-' + x.id : (x.id ?? x), x]),

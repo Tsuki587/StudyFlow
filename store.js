@@ -76,6 +76,10 @@ export function valid(db) {
     const item = (x) => ids.has(x.id) && typeof x.value === 'string' && ink(x.ink) && ink(x.note)
     const str = (x) => typeof x === 'string'
     return (
+        (db.folders === undefined || (Array.isArray(db.folders) && db.folders.every(str))) &&
+        (db.folderInfo === undefined ||
+            (Array.isArray(db.folderInfo) &&
+                db.folderInfo.every((v) => str(v?.id) && Number.isInteger(v.color)))) &&
         db.subjects.every((s) => str(s.name) && str(s.date)) &&
         db.questions.every(
             (q) =>
@@ -85,6 +89,7 @@ export function valid(db) {
                 str(q.text) &&
                 str(q.answer) &&
                 str(q.chapter) &&
+                (q.folder === undefined || str(q.folder)) &&
                 str(q.why) &&
                 (!q.images || q.images.every((s) => /^data:image\/(png|jpeg|webp);base64,/.test(s))),
         ) &&

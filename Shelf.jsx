@@ -1,0 +1,289 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import {
+    Check,
+    ChevronRight,
+    FolderPlus,
+    LayoutGrid,
+    List,
+    PenLine,
+    Play,
+    Trash2,
+    BookOpen,
+    FolderInput,
+} from 'lucide-react'
+import { day } from './model'
+import { preserve } from './store'
+import {
+    colors,
+    createFolder,
+    join,
+    leaf,
+    moveFolder,
+    paint,
+    parentOf,
+    paths,
+    removeFolder,
+    within,
+} from './folders'
+import './shelf.css'
+
+// 两层文件夹对齐同一条底边。题数包含所有子目录，与顶部「新建练习」的范围一致。
+function FolderCover({ color, count }) {
+    return (
+        <span className={'folderArt tone' + color}>
+            <svg viewBox="0 0 256 206" aria-hidden="true">
+                <path
+                    d="M1 177V29Q1 2 29 2H114L140 27H227Q255 27 255 55V177Q255 205 227 205H29Q1 205 1 177Z"
+                    fill="var(--tab)"
+                    stroke="var(--edge)"
+                    strokeWidth="2"
+                />
+                <rect x="1" y="35" width="254" height="169" rx="27" fill="var(--face)" />
+            </svg>
+            <span title={count + ' 道题'}>{count}</span>
+        </span>
+    )
+}
+
+// 每个科目下的章节是一本题册，封面只展示科目和题数，长章节名放在下方。
+function BookCover({ subject, list }) {
+    return (
+        <span className="bookArt">
+            <strong>{subject.name}</strong>
+            <span>{list.length} 道题</span>
+            <svg
+                viewBox="0 0 150 94"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            >
+                <path d="M1 80H149M33 67Q25 74 33 80H117V67ZM43 54H110Q117 61 110 67H43ZM37 54L33 43L101 26L104 37Z" />
+                <circle cx="63" cy="23" r="14" />
+                <path d="M61 29L66 23L71 29M114 13Q114 21 121 21Q114 21 114 29Q114 21 107 21Q114 21 114 13ZM29 18V26M25 22H33" />
+            </svg>
+        </span>
+    )
+}
+
+// 菜单以小三角为锚点，靠近平板底边时向上展开。原生 dialog 处理焦点和返回键。
+function Menu({ anchor, close, children }) {
+    const ref = useRef()
+    useLayoutEffect(() => {
+        const box = ref.current
+        box.showModal()
+        const top =
+            anchor.bottom + box.offsetHeight < innerHeight ? anchor.bottom : anchor.top - box.offsetHeight
+        box.style.top = Math.max(8, top) + 'px'
+        box.style.left =
+            Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, anchor.right - box.offsetWidth)) + 'px'
+        return () => box.close()
+    }, [anchor])
+    return (
+        <dialog ref={ref} className="shelfMenu" aria-label="更多操作" onCancel={close} onClick={close}>
+            <div>{children}</div>
+        </dialog>
+    )
+}
+
+// 图标、名称可直接打开；右侧三角拥有独立的触控区域。
+function Tile({ title, date, art, open, actions }) {
+    const [anchor, show] = useState(null)
+    return (
+        <div className="shelfTile">
+            <button className="tileOpen" aria-label={title} title={title} onClick={open}>
+                <span className="coverSlot">{art}</span>
+                <strong>{title}</strong>
+            </button>
+            <button
+                aria-label={title + '的操作'}
+                className="tileMore"
+                onClick={(e) => show(e.currentTarget.getBoundingClientRect())}
+            >
+                <span />
+            </button>
+            <p>{date}</p>
+            {anchor && (
+                <Menu anchor={anchor} close={() => show(null)}>
+                    {actions}
+                </Menu>
+            )}
+        </div>
+    )
+}
+
+function stamp(time) {
+    return day(0, time) + ' ' + new Date(time).toTimeString().slice(0, 8)
+}
+
+// 文件夹操作基于卡片的路径，编辑子目录不改变当前浏览位置。
+function FolderTile({ db, dir, color, count, created, enter, save, scope }) {
+    const title = leaf(dir)
+    function change(place) {
+        const target = prompt(
+            place ? '目标文件夹路径，层级用 / 分隔，留空移到根目录' : '新文件夹名称',
+            place ? parentOf(dir) : title,
+        )?.trim()
+        if (target === undefined || (!place && (!target || target.includes('/')))) return
+        const parent = place
+            ? target
+                  .split('/')
+                  .map((part) => part.trim())
+                  .filter(Boolean)
+                  .join('/')
+            : parentOf(dir)
+        const dest = join(parent, place ? title : target)
+        if (dest === dir) return
+        if (within(dest, dir)) return alert('不能移到自身或子文件夹中。')
+        if (paths(db).includes(dest)) return alert('此位置已有同名文件夹。')
+        moveFolder(db, dir, dest)
+        save()
+    }
+    async function remove() {
+        if (
+            !confirm(
+                '删除文件夹「' +
+                    title +
+                    '」？其中的题目和子文件夹将移到上一级，同名子文件夹会加序号。保留全部作答记录。',
+            )
+        )
+            return
+        await preserve(scope, db, '删除文件夹前')
+        removeFolder(db, dir)
+        save()
+    }
+    return (
+        <Tile
+            title={title}
+            date={created ? stamp(created) : count + ' 道题'}
+            open={() => enter(dir)}
+            art={<FolderCover color={color} count={count} />}
+            actions={
+                <>
+                    <div className="swatches">
+                        {colors.map((name, i) => (
+                            <button
+                                key={name}
+                                className={'tone' + i}
+                                aria-pressed={i === color}
+                                aria-label={name}
+                                onClick={() => {
+                                    paint(db, dir, i)
+                                    save()
+                                }}
+                            >
+                                <span>{i === color && <Check size={14} />}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <button onClick={() => change(false)}>
+                        <PenLine />
+                        重命名
+                    </button>
+                    <button onClick={() => change(true)}>
+                        <FolderInput />
+                        移动文件夹
+                    </button>
+                    <button className="no" onClick={remove}>
+                        <Trash2 />
+                        删除文件夹
+                    </button>
+                </>
+            }
+        />
+    )
+}
+
+function ChapterTile({ group, open }) {
+    const { subject, chapter, list } = group
+    const read = () => open('chapter', group)
+    const time = list.reduce((last, q) => Math.max(last, q.imported || 0), 0)
+    return (
+        <Tile
+            title={chapter || subject.name}
+            date={time ? stamp(time) : subject.name + ' · ' + list.length + ' 题'}
+            art={<BookCover {...group} />}
+            open={read}
+            actions={
+                <>
+                    <button onClick={read}>
+                        <BookOpen />
+                        题目列表
+                    </button>
+                    <button onClick={() => open('setup', { list })}>
+                        <Play />
+                        练习
+                    </button>
+                    <button onClick={() => open('manage', list)}>
+                        <PenLine />
+                        管理
+                    </button>
+                </>
+            }
+        />
+    )
+}
+
+// 路径数组仍然是权威目录。网格只列本级，列表模式保留原有的跨章节管理方式。
+export function Shelf({ db, scope, path, enter, groups, save, open, grid, switchView }) {
+    const dirs = paths(db)
+    const children = dirs.filter((dir) => parentOf(dir) === path)
+    const books = groups.filter((g) => (g.list[0].folder || '') === path)
+    const counts = new Map()
+    const info = new Map(db.folderInfo?.map((v) => [v.id, v]))
+    for (const group of groups) {
+        const folder = group.list[0].folder || ''
+        if (folder === path) continue
+        const name = folder.slice(path ? path.length + 1 : 0).split('/')[0]
+        counts.set(name, (counts.get(name) || 0) + group.list.length)
+    }
+    function add() {
+        const name = prompt('新文件夹名称')?.trim()
+        if (!name || name.includes('/')) return
+        const dir = join(path, name)
+        if (dirs.includes(dir)) return alert('此位置已有同名文件夹。')
+        createFolder(db, dir)
+        save()
+    }
+    return (
+        <section className="panel shelf">
+            <div className="line wrap shelfBar">
+                <nav aria-label="题库路径">
+                    <button onClick={() => enter('')}>所有题库</button>
+                    {path &&
+                        path.split('/').map((name, i, a) => (
+                            <button key={i} onClick={() => enter(a.slice(0, i + 1).join('/'))}>
+                                <ChevronRight />
+                                <span>{name}</span>
+                            </button>
+                        ))}
+                </nav>
+                <button className="soft" onClick={add}>
+                    <FolderPlus />
+                    新建文件夹
+                </button>
+                <button className="round" title={grid ? '列表视图' : '网格视图'} onClick={switchView}>
+                    {grid ? <List /> : <LayoutGrid />}
+                </button>
+            </div>
+            <div className={grid ? 'shelfGrid' : 'shelfRows'}>
+                {children.map((dir, i) => (
+                    <FolderTile
+                        key={'dir:'+dir}
+                        {...{ db, scope, dir, enter, save }}
+                        count={counts.get(leaf(dir)) || 0}
+                        color={info.get(dir)?.color ?? i % colors.length}
+                        created={info.get(dir)?.created}
+                    />
+                ))}
+                {grid &&
+                    books.map((group) => <ChapterTile key={group.list[0].id} group={group} open={open} />)}
+            </div>
+            {!children.length && !books.length && (
+                <p className="shelfEmpty">这里还是空的，可以新建文件夹或导入题库。</p>
+            )}
+        </section>
+    )
+}

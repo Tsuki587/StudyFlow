@@ -1,10 +1,16 @@
-# StudyFlow 0.6.2
+# StudyFlow 0.6.3
 
 ## 在 iQOO Pad5 上使用
 
 把 `dist/StudyFlow.apk` 传到平板，用系统文件管理器点开安装。安装后横屏打开 StudyFlow，默认进入空白的个人空间。可在「设置 → 学习与备份 → 学习空间」切换到演示题库。电脑上可用现代 Chromium 浏览器打开单文件 `dist/StudyFlow.html`，默认显示示例。
 
 首页点「导入题库」，填写科目，点击「选择文件」。也可以先到「我的题库」新建多级文件夹，再在当前目录导入。使用「管理」修改章节、移动或导出题库。导出的题库 JSON 可从「导入题库」读入，完整备份 JSON 要从「设置 → 学习与备份 → 恢复备份」读入。
+
+## 文件夹与题册
+
+「我的题库」默认以网格显示当前目录。文件夹角标统计所有下级目录在内的题目总数。题册按科目和章节分组，点封面查看题目。文件夹下方显示创建时间，题册显示最近导入时间，旧数据没有日期时显示题量。
+
+点名称旁的三角可更换文件夹颜色、重命名、移动或删除。移动时填写目标父目录的路径，留空移到根目录。删除前保存本地快照，题目和子文件夹上移一级，同名子目录加序号，不删除学习记录。题册菜单里的「管理」可移动、导出或删除题目。右上角切换列表视图可一起查看所有下级章节。
 
 ## 本机账号、问题反馈与赞赏
 
@@ -94,7 +100,7 @@ Android 客户端支持应用内检测新版本、下载校验并唤起系统安
 - **发布新版本**：
   1. 同步递增 `package.json` 的 `version` 与 `android/AndroidManifest.xml` 的 `versionCode`、`versionName`。
   2. 保持使用同一把 `.signing/studyflow.p12` 密钥执行 `npm run build` 与 `./android/build.ps1`，生成 `dist/StudyFlow.apk` 与 `dist/StudyFlow.apk.sha256`。
-  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.6.2`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
+  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.6.3`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
 - **安全校验**：下载仅允许 HTTPS（允许最多 5 次 HTTPS 重定向，不附带授权头）；安装前校验 SHA-256、`cn.tsuki.studyflow` 包名、更高 `versionCode` 以及与当前已安装应用完全一致的签名证书。首次升级时需在系统设置中允许 StudyFlow 安装未知应用一次。
 
 ## 构建和验证

@@ -69,18 +69,6 @@ dialog:has(.assistant) {
 .printBook section > div {
     white-space: pre-wrap;
 }
-.folder {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    padding: 10px 16px;
-}
-.trail {
-    flex-wrap: wrap;
-    gap: 6px;
-}
-.trail button {
-    padding: 0 7px;
-}
 @media print {
     body,
     #root,

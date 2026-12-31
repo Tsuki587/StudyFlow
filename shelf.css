@@ -1,0 +1,308 @@
+/* 低饱和的前页、背板和描边共用一组色板，数字角标在浅色纸面上保持可读。 */
+.tone0 {
+    --face: #cfe8de;
+    --tab: #e8f5ef;
+    --edge: #b3d8ca;
+    --digit: #326858;
+}
+.tone1 {
+    --face: #f9ddca;
+    --tab: #fff0e5;
+    --edge: #efc7ac;
+    --digit: #925532;
+}
+.tone2 {
+    --face: #b9d6fa;
+    --tab: #e1eeff;
+    --edge: #9ec2ee;
+    --digit: #325987;
+}
+.tone3 {
+    --face: #f4ceeb;
+    --tab: #fff0fb;
+    --edge: #edbade;
+    --digit: #904b7d;
+}
+.tone4 {
+    --face: #fcf0b6;
+    --tab: #fff9e2;
+    --edge: #efde94;
+    --digit: #856514;
+}
+.tone5 {
+    --face: #dcd5fc;
+    --tab: #f1edff;
+    --edge: #c4b9ef;
+    --digit: #665095;
+}
+
+.chapterPanel :is(h3, .grow) {
+    overflow-wrap: anywhere;
+}
+.popup .chapterPanel {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+}
+.popup .chapterPanel .row {
+    flex-wrap: wrap;
+}
+.popup .chapterPanel .row .grow {
+    flex-basis: 150px;
+}
+.shelf {
+    container-type: inline-size;
+}
+.shelfBar {
+    margin-bottom: 6px;
+}
+.shelfBar nav {
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+}
+.shelfBar nav button {
+    padding: 0 6px;
+    gap: 5px;
+    max-width: 100%;
+    color: var(--muted);
+}
+.shelfBar nav button:last-child {
+    font-weight: 650;
+    color: var(--ink);
+}
+.shelfBar nav button span,
+.tileOpen strong,
+.shelfTile p {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.shelfBar nav svg {
+    width: 16px;
+}
+.shelfEmpty {
+    text-align: center;
+    padding: 48px 0;
+}
+.shelfGrid {
+    display: grid;
+    align-items: end;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(28px, 5cqw, 70px) 6.5%;
+    padding: 2.5% 2% 3%;
+}
+.shelfGrid:empty {
+    display: none;
+}
+.shelfTile {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 42px;
+    grid-template-rows: auto 42px auto;
+}
+.shelf .tileOpen {
+    display: grid;
+    grid-template-rows: auto 42px;
+    text-align: left;
+    justify-content: stretch;
+    grid-column: 1/-1;
+    grid-row: 1/3;
+    gap: 0;
+    padding: 0;
+    width: 100%;
+    min-width: 0;
+}
+.shelf .tileOpen:enabled:hover {
+    background: none;
+}
+.shelf .tileOpen > strong {
+    margin-right: 40px;
+    font-size: clamp(16px, 1.85cqw, 21px);
+    font-weight: 500;
+}
+.shelfTile p {
+    grid-column: 1/-1;
+    grid-row: 3;
+    font-size: clamp(12px, 1.48cqw, 17px);
+    font-variant-numeric: tabular-nums;
+}
+.shelf .tileMore {
+    grid-row: 2;
+    grid-column: 2;
+    z-index: 1;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+}
+.tileMore span {
+    border: 6px solid transparent;
+    border-bottom: 0;
+    border-top: 7px solid currentColor;
+}
+.coverSlot {
+    display: flex;
+    width: 100%;
+    align-items: flex-end;
+    justify-content: center;
+    aspect-ratio: 1/0.81;
+    margin-bottom: 12px;
+    transition: transform 0.2s;
+}
+.shelfGrid .coverSlot:has(.bookArt) {
+    aspect-ratio: 1/1.13;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .tileOpen:hover .coverSlot {
+        transform: translateY(-4px);
+    }
+}
+.folderArt {
+    width: 100%;
+    display: block;
+    position: relative;
+}
+.shelf .folderArt svg {
+    height: auto;
+    width: 100%;
+    display: block;
+}
+.folderArt > span {
+    position: absolute;
+    right: 5%;
+    bottom: 6%;
+    padding: 2px 7px;
+    line-height: 1.45;
+    min-width: 1.85em;
+    text-align: center;
+    font-size: clamp(12px, 1.5cqw, 17px);
+    border-radius: 8px;
+    background: var(--edge);
+    color: var(--digit);
+    font-weight: 600;
+}
+.bookArt {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    aspect-ratio: 0.7;
+    width: 79%;
+    overflow: hidden;
+    padding: 10% 7% 7% 14%;
+    background: linear-gradient(90deg, #171717, #343434 3%, #101010 11%, #eeede9 12%, #fcfbf8 16%, #faf9f7);
+    color: #262627;
+    text-align: left;
+    border-radius: 3px 7px 7px 3px;
+    box-shadow:
+        0 6px 9px #161c2722,
+        inset 0 -3px 2px #d6d4ce,
+        inset -2px 0 3px #00000009;
+    container-type: inline-size;
+}
+.shelf .bookArt strong {
+    font-size: 14cqw;
+    margin: 0;
+    font-weight: 700;
+}
+.bookArt span {
+    font-size: 10cqw;
+    color: #666;
+}
+.shelf .bookArt svg {
+    height: auto;
+    position: absolute;
+    bottom: 14%;
+    left: 11%;
+    width: 84%;
+}
+.shelfRows .shelfTile {
+    grid-template-columns: minmax(0, 1fr) auto 42px;
+    grid-template-rows: auto;
+    gap: 10px;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    padding: 9px 0;
+}
+.shelfRows .tileOpen {
+    grid-column: 1;
+    grid-row: 1;
+    grid-template-columns: 58px minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 13px;
+}
+.shelfRows .coverSlot {
+    margin: 0;
+}
+.shelfRows .tileMore {
+    grid-column: 3;
+    grid-row: 1;
+}
+.shelfRows .shelfTile p {
+    grid-column: 2;
+    grid-row: 1;
+}
+.shelfRows .folderArt > span {
+    font-size: 10px;
+    min-width: 0;
+    padding: 0 3px;
+}
+.shelfMenu {
+    position: fixed;
+    margin: 0;
+    width: min(275px, 94vw);
+    border-radius: 16px;
+    max-height: 85dvh;
+    box-shadow: 0 12px 46px #18284136;
+}
+.shelfMenu::backdrop {
+    background: #16203612;
+    backdrop-filter: none;
+}
+.shelfMenu > div {
+    padding: 9px;
+}
+.shelfMenu > div > button {
+    width: 100%;
+    justify-content: flex-start;
+    min-height: 46px;
+    gap: 14px;
+}
+.swatches {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+}
+.swatches button {
+    flex: 1;
+    padding: 0;
+}
+.swatches span {
+    border-radius: 100%;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    background: var(--face);
+    color: var(--digit);
+}
+@container (max-width:775px) {
+    .shelfGrid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 30px 5%;
+    }
+}
+@container (max-width:540px) {
+    .shelfGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px 6%;
+    }
+    .shelfRows .shelfTile p {
+        display: none;
+    }
+    .shelf .tileOpen strong {
+        font-size: 15px;
+    }
+}
