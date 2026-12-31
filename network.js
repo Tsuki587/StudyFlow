@@ -6,9 +6,6 @@ import { preserve, valid } from './store'
 export function config() {
     return (
         JSON.parse(sessionStorage.getItem('study.services')) || {
-            endpoint: '',
-            model: '',
-            token: '',
             dav: '',
             user: '',
             password: '',
@@ -64,18 +61,6 @@ export async function request(url, method, auth, body, tag) {
     })
     return { status: response.status, text: await response.text(), tag: response.headers.get('ETag') }
 }
-export async function ask(messages) {
-    const { token, model, endpoint } = config()
-    if (!endpoint || !model) {
-        throw Error('请先在设置中填写接口地址和模型名称。')
-    }
-    const reply = await request(endpoint, 'POST', 'Bearer ' + token, JSON.stringify({ model, messages }), '')
-    if (reply.status !== 200) {
-        throw Error('模型请求失败，状态码 ' + reply.status)
-    }
-    return JSON.parse(reply.text).choices[0].message.content
-}
-
 // 以最后成功同步的数据为共同基线。独立增加的题和作答并集保留，
 // 同一条记录双端修改时，先保留两份快照，再由用户决定冲突项的取舍。
 export function merge(base, local, remote, preferRemote) {

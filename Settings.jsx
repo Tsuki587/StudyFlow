@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { valid, exportFile, snapshots } from './store'
 import { Services } from './Services'
+import { Models } from './Models'
 import { Support } from './Support'
 import './settings.css'
 
@@ -282,8 +283,11 @@ export function Settings({
                 <div hidden={tab !== 4}>
                     <UpdateSection {...{ updateInfo, setUpdateInfo, open }} />
                 </div>
-                <div hidden={tab !== 2 && tab !== 3}>
-                    <Services {...{ space, syncNow, status }} ai={tab === 2} />
+                <div hidden={tab !== 2}>
+                    <Models />
+                </div>
+                <div hidden={tab !== 3}>
+                    <Services {...{ space, syncNow, status }} />
                 </div>
                 <Support tab={tab} open={open} />
             </div>

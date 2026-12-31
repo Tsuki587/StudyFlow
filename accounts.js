@@ -13,7 +13,7 @@ export function setSessionListener(fn) {
     sessionListener = fn
 }
 
-function randomToken() {
+export function randomToken() {
     return typeof crypto?.randomUUID === 'function'
         ? crypto.randomUUID()
         : Date.now() + '-' + Math.random().toString(36).slice(2)
@@ -242,6 +242,7 @@ export async function session() {
     }
     if (Date.now() >= current.expires) {
         await del(sessionKey)
+        sessionStorage.removeItem('study.account')
         sessionStorage.removeItem('study.services')
         return null
     }

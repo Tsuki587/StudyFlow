@@ -17,6 +17,13 @@ p.on('pageerror', (e) => {
 await p.addInitScript(() => {
     window.StudyDevice = {
         immersive() {},
+        request(id, url, method, auth, body) {
+            window.sent = [url, method, auth, JSON.parse(body).model]
+            window.studyReply(id, {
+                status: 200,
+                text: JSON.stringify({ choices: [{ message: { content: '模拟原生回复' } }] }),
+            })
+        },
         compose(subject, body) {
             window.draft = { subject, body }
         },
@@ -94,4 +101,31 @@ await tap('问题反馈')
 await tap('打开邮件应用')
 assert.equal(await p.evaluate(() => window.draft.body), '测试反馈草稿')
 console.log('两张赞赏码与原文件一致，放大查看与反馈草稿通过')
+await tap('AI 讲解')
+await p.getByLabel('服务商', { exact: true }).selectOption('硅基流动')
+await p.getByLabel('API 密钥').fill('first-test-key')
+await tap('添加模型')
+await p.getByLabel('服务商', { exact: true }).selectOption('DeepSeek')
+await p.getByLabel('API 密钥').fill('second-test-key')
+await p.getByLabel('助手与讲解', { exact: true }).selectOption({ index: 2 })
+await tap('保存服务设置')
+await tap('AI 助手')
+await p.locator('dialog textarea').fill('测试讲解')
+await tap('发送')
+await p.getByText('模拟原生回复').waitFor()
+assert.deepEqual(await p.evaluate(() => window.sent), [
+    'https://api.deepseek.com/chat/completions',
+    'POST',
+    'Bearer second-test-key',
+    'deepseek-flash',
+])
+await p.getByTitle('关闭', { exact: true }).tap()
+await p.getByText('用量与费用 · 1 次').waitFor()
+await tap('学习与备份')
+await tap('导出备份')
+assert.doesNotMatch(
+    await p.evaluate(() => JSON.stringify(window.exported)),
+    /test-key|api.deepseek.com|api.siliconflow.cn/,
+)
+console.log('安装包双模型路由、原生桥模拟及备份隔离通过')
 await browser.close()

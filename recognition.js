@@ -1,9 +1,9 @@
-import { ask } from './network'
+import { ask } from './ai'
 import { types } from './model'
 import { review } from './question-parser'
 
 // 只发送所选题的文字，每批编号从 1 开始。模型返回顺序不能替代编号。
-export async function recognizeBatch(questions, split) {
+export async function recognizeBatch(model, questions, split) {
     const input = questions.map((q, i) => ({
         id: i + 1,
         raw: q.source?.raw || [q.text, ...q.opts].join('\n'),
@@ -11,7 +11,7 @@ export async function recognizeBatch(questions, split) {
         answer: q.answer,
         why: q.why,
     }))
-    const output = await ask([
+    const output = await ask(model, [
         {
             role: 'system',
             content:

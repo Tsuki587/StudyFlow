@@ -1,5 +1,6 @@
 import { valid } from './store'
 import { generate } from './Services'
+import { useModel } from './Models'
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { MathText, Pictures, Crop } from './Documents'
 import { types } from './model'
@@ -179,6 +180,8 @@ function Compare({ q, pages, patch, remove, split, merge, rerun, ai, busy }) {
 }
 
 export function Importer({ db, save, open, path }) {
+    const reader = useModel('recognize')
+    const writer = useModel('generate')
     const [name, setName] = useState(db.subjects[0]?.name || '')
     const [text, setText] = useState('')
     const [key, setKey] = useState('')
@@ -350,6 +353,7 @@ export function Importer({ db, save, open, path }) {
             const batch = indices.slice(i, i + 10)
             setMsg('AI 识别 ' + (i + 1) + ' 至 ' + (i + batch.length) + ' / ' + indices.length)
             const result = await recognizeBatch(
+                reader.id,
                 batch.map((n) => list[n]),
                 false,
             )
@@ -362,7 +366,7 @@ export function Importer({ db, save, open, path }) {
     }
     async function singleAI(raw) {
         const q = { ...current, source: { ...current.source, raw } }
-        const result = await recognizeBatch([q], !q.paper && !q.images?.length)
+        const result = await recognizeBatch(reader.id, [q], !q.paper && !q.images?.length)
         replace(1, result)
         setMsg('AI 识别完成，请核对答案。')
     }
@@ -370,10 +374,10 @@ export function Importer({ db, save, open, path }) {
         const pending = list.filter((q) => !q.answer)
         setMsg('正在生成…')
         const batch = []
-        if (material) batch.push(...(await generate([], material)))
+        if (material) batch.push(...(await generate(writer.id, [], material)))
         else
             for (let i = 0; i < pending.length; i += 10) {
-                batch.push(...(await generate(pending.slice(i, i + 10), '')))
+                batch.push(...(await generate(writer.id, pending.slice(i, i + 10), '')))
             }
         remember({ list, index: at || 0 })
         setList(material ? [...list, ...batch] : list.map((q) => (q.answer ? q : batch.shift())))
@@ -516,6 +520,7 @@ export function Importer({ db, save, open, path }) {
                 </details>
                 <details>
                     <summary>AI 辅助出题与补全</summary>
+                    {writer.picker}
                     <p>
                         使用「设置 → AI
                         讲解」中你配置的接口。仅在点击后发送资料或缺答案的题目文字，服务商可能收费。
@@ -536,6 +541,7 @@ export function Importer({ db, save, open, path }) {
             </p>
             {!!list.length && (
                 <fieldset disabled={busy}>
+                    {reader.id && reader.picker}
                     <div className="line wrap checks" ref={checks}>
                         {filters.map((label, i) => (
                             <button

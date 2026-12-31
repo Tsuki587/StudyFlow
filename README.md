@@ -1,4 +1,4 @@
-# StudyFlow 0.6.1
+# StudyFlow 0.6.2
 
 ## 在 iQOO Pad5 上使用
 
@@ -69,9 +69,14 @@ A. 栈 B. 队列 C. 树
 
 ## 可选 AI
 
-在「设置 → AI 讲解」填写兼容 Chat Completions 的完整 HTTPS 接口、模型名和 API 密钥。点「保存服务设置」。刷题时点星光按钮可追问本题，首页助手可选附上错题。导入时可通过 AI 补全答案和解析，或用粘贴的资料出题。新内容会标记为 AI 生成，导入前请自行检查。只有主动发送才会向所配服务提供相应文字。第三方模型可能收费。
+在「设置 → AI 讲解」选择服务商并填写自己的密钥。第一个模型直接填写，更多配置点「添加模型」。可取别名区分不同服务和模型。选择「自定义」可填写兼容 Chat Completions 的 HTTPS 地址和模型 ID。只在密钥栏填写凭证，地址不要包含查询参数。更换地址或预设需要重新填写密钥。
 
-密钥和 WebDAV 账号设置只在本次会话有效，不随备份导出。应用进程退出后可能需要重新填写。未配置时个人题库、OCR、作答、复习和统计均可离线使用。
+- 预设来自[硅基流动](https://docs.siliconflow.cn/docs/api/chat-completions-post)、[智谱](https://docs.bigmodel.cn/cn/guide/start/quick-start)、[DeepSeek](https://api-docs.deepseek.com/zh-cn/)和[阿里云百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)。百炼北京地域需将地址中的 {WorkspaceId} 换成自己的工作空间 ID。模型名可以修改。
+- 在「按用途选择」指定默认模型、题库识别、出题与补全、助手与讲解，点「保存服务设置」一起保存。导入和助手窗口可以临时切换，下一次打开恢复默认分工。发送时会将所选题目文字、资料或本轮对话交给对应接口，切换助手模型会一并发送前文。
+- 可选「限流备用」。主模型返回 429 时，只有在确认后才把当次请求改发到备用模型。批量处理时只切换当前一批。服务商可能收费。
+- 展开「用量与费用」填写输入、输出单价（元/百万 Token）。用量按配置累计，最近一次和累计估算都使用当前填写的单价。未返回用量的响应只计次数。换模型后想分开统计时请新建配置。删除配置并保存会同时删除其用量记录。
+
+模型配置和用量按账号保存在本机。API 密钥和 WebDAV 账号只在本次会话有效，退出账号或重启应用后可能需要重新填写。服务设置和用量均不随题库备份或 WebDAV 同步。未配置时个人题库、OCR、作答、复习和统计均可离线使用。
 
 ## 个人中心与个性化
 
@@ -89,7 +94,7 @@ Android 客户端支持应用内检测新版本、下载校验并唤起系统安
 - **发布新版本**：
   1. 同步递增 `package.json` 的 `version` 与 `android/AndroidManifest.xml` 的 `versionCode`、`versionName`。
   2. 保持使用同一把 `.signing/studyflow.p12` 密钥执行 `npm run build` 与 `./android/build.ps1`，生成 `dist/StudyFlow.apk` 与 `dist/StudyFlow.apk.sha256`。
-  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.6.1`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
+  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.6.2`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
 - **安全校验**：下载仅允许 HTTPS（允许最多 5 次 HTTPS 重定向，不附带授权头）；安装前校验 SHA-256、`cn.tsuki.studyflow` 包名、更高 `versionCode` 以及与当前已安装应用完全一致的签名证书。首次升级时需在系统设置中允许 StudyFlow 安装未知应用一次。
 
 ## 构建和验证
