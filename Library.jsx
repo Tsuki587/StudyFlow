@@ -14,7 +14,7 @@ export function Setup({ db, start, data }) {
     const [ids, setIds] = useState((data?.list || db.questions).map((q) => q.id))
     const [prefs, set] = useState({ mix: false, exclude: false, minutes: 60, total: 100 })
     const [count, setCount] = useState('')
-    const [weights, weight] = useState([2, 3, 1, 2, 6, 8])
+    const [weights, weight] = useState([2, 3, 1, 2, 6, 8, 4, 10, 10])
     const [custom, toggle] = useState(false)
     const groups = chapters(db)
     const list = db.questions.filter((q) => {

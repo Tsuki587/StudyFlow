@@ -33,7 +33,6 @@ import './style.css'
 import './extra.css'
 import './profile.css'
 import { loadProfile, saveProfile, session, spaceName, setSessionListener, refreshSession } from './accounts'
-import { permissions } from './membership'
 import { Avatar, Profile, Login, BindGithub, Editor } from './Profile'
 import { Appearance, ThemePicker, Backdrop, useAppearance } from './Appearance'
 import { UpdateDialog, checkUpdate } from './Updates'
@@ -81,7 +80,7 @@ function persist(key, value) {
         alert('本地保存失败，请在设置中导出备份，避免记录丢失。')
     }
 }
-function Side({ page, go, space, open, profile, rights }) {
+function Side({ page, go, space, open, profile }) {
     return (
         <aside>
             <div className="brand">
@@ -123,10 +122,7 @@ function Side({ page, go, space, open, profile, rights }) {
                 <Avatar profile={profile} />
                 <div className="grow">
                     <b>{profile.nickname}</b>
-                    <p>
-                        {rights.owner ? '永久会员 · ' : ''}
-                        {space === 'demo' ? '示例空间' : '个人空间'}
-                    </p>
+                    <p>{space === 'demo' ? '示例空间' : '个人空间'}</p>
                 </div>
                 <ChevronsUpDown size={16} />
             </button>
@@ -221,7 +217,6 @@ function Popup({ name, data, api }) {
 // 当前练习由 run 引用，退出只移除视图，结束才归档。所有修改通过 save 落盘。
 function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfile }) {
     const [profile, changeProfile] = useState(initialProfile)
-    const rights = permissions(identity)
     async function edit(changes) {
         const next = { ...profile, ...changes }
         await saveProfile(identity, next)
@@ -245,7 +240,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
     const scope = spaceName(identity, space)
     const [saved, update] = useState(() => ({ ...initial, ...JSON.parse(localStorage.getItem(prefKey)) }))
     const [now, tick] = useState(Date.now)
-    const { pref, style, wallpaper } = useAppearance(saved, profile, rights, now)
+    const { pref, style, wallpaper } = useAppearance(saved, profile, now)
     useEffect(() => {
         window.StudyDevice?.immersive(!!pref.immersive)
     }, [pref.immersive])
@@ -363,7 +358,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
         scope,
         profile,
         edit,
-        rights,
+
         identity,
         db,
         save,
@@ -474,7 +469,10 @@ async function boot() {
     const initialDb = await loadSpace(spaceName(identity, firstSpace))
     const initialProfile = await loadProfile(identity)
     root.render(
-        <App key={++bootSerial} {...{ identity, firstSpace, spaceKey, prefKey, initialDb, initialProfile }} />,
+        <App
+            key={++bootSerial}
+            {...{ identity, firstSpace, spaceKey, prefKey, initialDb, initialProfile }}
+        />,
     )
 }
 boot().catch((e) => {

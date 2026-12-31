@@ -25,7 +25,7 @@ const families = [
 ]
 const widgets = ['学习概览', '继续学习', '今日复习', '考试倒计时', '专注计时']
 
-export function useAppearance(saved, profile, rights, now) {
+export function useAppearance(saved, profile, now) {
     const [system, setSystem] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
     useEffect(() => {
         const media = matchMedia('(prefers-color-scheme: dark)')
@@ -37,13 +37,8 @@ export function useAppearance(saved, profile, rights, now) {
     const hour = new Date(now).getHours()
     if (pref.night === 1) pref.dark = system
     if (pref.night === 2) pref.dark = hour >= 19 || hour < 7
-    if (!rights.can('themes') && pref.theme >= 5) pref.theme = 0
-    if (!rights.can('scenes')) pref.weather = 0
-    if (!rights.can('layout')) Object.assign(pref, { hidden: [], reverse: false })
-    if (!rights.can('pens'))
-        Object.assign(pref, { penColor: '', penSize: 2, penStyle: 0, penOnly: false, paper: 0 })
-    const wallpaper = rights.can('wallpaper') && profile.wallpaper
-    const font = rights.can('typography') && pref.family
+    const wallpaper = profile.wallpaper
+    const font = pref.family
     useEffect(() => {
         if (font !== 4 || !profile.fontData) return
         let active = true
@@ -96,7 +91,7 @@ export function Backdrop({ pref, wallpaper }) {
         </>
     )
 }
-export function ThemePicker({ pref, setPref, go, open, rights }) {
+export function ThemePicker({ pref, setPref, go, open }) {
     return (
         <>
             <Glass
@@ -105,14 +100,13 @@ export function ThemePicker({ pref, setPref, go, open, rights }) {
                 index={pref.theme < 5 ? pref.theme : -1}
                 onPick={(theme) => setPref({ ...pref, theme })}
             />
-            {rights.can('themes') && (
-                <Glass
-                    label="高级主题"
-                    items={themes.slice(5)}
-                    index={pref.theme >= 5 ? pref.theme - 5 : -1}
-                    onPick={(i) => setPref({ ...pref, theme: i + 5 })}
-                />
-            )}
+            <Glass
+                label="高级主题"
+                items={themes.slice(5)}
+                index={pref.theme >= 5 ? pref.theme - 5 : -1}
+                onPick={(i) => setPref({ ...pref, theme: i + 5 })}
+            />
+
             <button
                 className="soft"
                 onClick={() => {
@@ -127,7 +121,7 @@ export function ThemePicker({ pref, setPref, go, open, rights }) {
     )
 }
 
-export function Appearance({ pref, setPref, profile, edit, rights, go }) {
+export function Appearance({ pref, setPref, profile, edit, go }) {
     const [busy, wait] = useState(false)
     const hidden = pref.hidden || []
     const update = (changes) => setPref({ ...pref, ...changes })
@@ -159,7 +153,7 @@ export function Appearance({ pref, setPref, profile, edit, rights, go }) {
             <section className="panel stack">
                 <div className="line">
                     <h2>主题画廊</h2>
-                    <span className="tag">{rights.label}</span>
+
                     <div className="grow" />
                     <button className="accent" onClick={() => go(7)}>
                         <ChevronLeft />
@@ -167,7 +161,7 @@ export function Appearance({ pref, setPref, profile, edit, rights, go }) {
                     </button>
                 </div>
                 <div className="gallery">
-                    {themes.slice(0, rights.can('themes') ? 10 : 5).map((name, i) => (
+                    {themes.map((name, i) => (
                         <button
                             key={name}
                             aria-pressed={pref.theme === i}
@@ -210,172 +204,164 @@ export function Appearance({ pref, setPref, profile, edit, rights, go }) {
                             跟随主题
                         </button>
                     </div>
-                    {rights.can('wallpaper') && (
-                        <>
-                            <div className="line wrap">
-                                <label className="file soft">
-                                    <ImagePlus />
-                                    {profile.wallpaper ? '更换壁纸' : '上传壁纸'}
-                                    <input
-                                        hidden
-                                        disabled={busy}
-                                        type="file"
-                                        aria-label="上传壁纸"
-                                        accept="image/png,image/jpeg,image/webp"
-                                        onChange={(e) => upload(e, false)}
-                                    />
-                                </label>
-                                {profile.wallpaper ? (
-                                    <button
-                                        onClick={() => edit({ wallpaper: '' }).catch((e) => alert(e.message))}
-                                    >
-                                        移除壁纸
-                                    </button>
-                                ) : (
-                                    <small>仅保存在本机 · 最大 10 MB</small>
-                                )}
-                            </div>
-                            <label className="line">
-                                卡片不透明度
+                    <>
+                        <div className="line wrap">
+                            <label className="file soft">
+                                <ImagePlus />
+                                {profile.wallpaper ? '更换壁纸' : '上传壁纸'}
                                 <input
-                                    className="grow"
-                                    type="range"
-                                    min="50"
-                                    max="100"
-                                    value={pref.opacity ?? 84}
-                                    onChange={(e) => update({ opacity: +e.target.value })}
+                                    hidden
+                                    disabled={busy}
+                                    type="file"
+                                    aria-label="上传壁纸"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    onChange={(e) => upload(e, false)}
                                 />
-                                {pref.opacity ?? 84}%
                             </label>
-                        </>
-                    )}
-                    {rights.can('scenes') && (
-                        <>
-                            <b>动态背景</b>
-                            {choose('weather', '动态背景', ['静止', '细雨', '飘雪', '落樱', '星光'])}
-                        </>
-                    )}
-                </section>
-                <section className="panel stack">
-                    {rights.can('typography') && (
-                        <>
-                            <h2 className="line">
-                                <Type />
-                                阅读字体
-                            </h2>
-                            {choose('family', '阅读字体', [
-                                '默认',
-                                '宋体',
-                                '楷体',
-                                '等宽',
-                                ...(profile.fontData ? ['自定义'] : []),
-                            ])}
-                            <div className="line wrap">
-                                <label className="file soft">
-                                    导入字体
-                                    <input
-                                        hidden
-                                        disabled={busy}
-                                        type="file"
-                                        aria-label="导入字体"
-                                        accept=".otf,.ttf,.woff,.woff2"
-                                        onChange={(e) => upload(e, true)}
-                                    />
-                                </label>
-                                <small className="grow">
-                                    {profile.fontName || '预设字体依设备而定，可导入 TTF / OTF / WOFF'}
-                                </small>
-                                {profile.fontData && (
-                                    <button
-                                        onClick={async () => {
-                                            try {
-                                                await edit({ fontData: null, fontName: '' })
-                                                update({ family: 0 })
-                                            } catch (e) {
-                                                alert(e.message)
-                                            }
-                                        }}
-                                    >
-                                        移除字体
-                                    </button>
-                                )}
-                            </div>
-                        </>
-                    )}
-                    {rights.can('pens') && (
-                        <>
-                            <h2 className="line">
-                                <PenLine />
-                                默认手写笔
-                            </h2>
-                            {choose('penStyle', '笔迹样式', ['实线', '虚线', '荧光'])}
-                            <div className="line wrap">
-                                <input
-                                    aria-label="默认笔色"
-                                    type="color"
-                                    value={pref.penColor || (pref.dark ? '#78baff' : '#285fe8')}
-                                    onChange={(e) => update({ penColor: e.target.value })}
-                                />
-                                <select
-                                    aria-label="默认笔宽"
-                                    value={pref.penSize || 2}
-                                    onChange={(e) => update({ penSize: +e.target.value })}
+                            {profile.wallpaper ? (
+                                <button
+                                    onClick={() => edit({ wallpaper: '' }).catch((e) => alert(e.message))}
                                 >
-                                    {[1, 2, 4, 6].map((n) => (
-                                        <option key={n} value={n}>
-                                            {n} px
-                                        </option>
-                                    ))}
-                                </select>
-                                <label className="line">
-                                    <input
-                                        type="checkbox"
-                                        checked={!!pref.penOnly}
-                                        onChange={(e) => update({ penOnly: e.target.checked })}
-                                    />
-                                    仅手写笔
-                                </label>
-                                <button onClick={() => update({ penColor: '' })}>自动笔色</button>
-                            </div>
-                            {choose('paper', '默认草稿纸', ['点阵', '方格', '横线', '白纸', '米黄'])}
-                        </>
-                    )}
+                                    移除壁纸
+                                </button>
+                            ) : (
+                                <small>仅保存在本机 · 最大 10 MB</small>
+                            )}
+                        </div>
+                        <label className="line">
+                            卡片不透明度
+                            <input
+                                className="grow"
+                                type="range"
+                                min="50"
+                                max="100"
+                                value={pref.opacity ?? 84}
+                                onChange={(e) => update({ opacity: +e.target.value })}
+                            />
+                            {pref.opacity ?? 84}%
+                        </label>
+                    </>
+
+                    <>
+                        <b>动态背景</b>
+                        {choose('weather', '动态背景', ['静止', '细雨', '飘雪', '落樱', '星光'])}
+                    </>
                 </section>
-            </div>
-            {rights.can('layout') && (
                 <section className="panel stack">
-                    <h2 className="line">
-                        <LayoutGrid />
-                        首页布局
-                    </h2>
-                    <div className="line wrap">
-                        {widgets.map((name, i) => (
-                            <label className="line" key={name}>
+                    <>
+                        <h2 className="line">
+                            <Type />
+                            阅读字体
+                        </h2>
+                        {choose('family', '阅读字体', [
+                            '默认',
+                            '宋体',
+                            '楷体',
+                            '等宽',
+                            ...(profile.fontData ? ['自定义'] : []),
+                        ])}
+                        <div className="line wrap">
+                            <label className="file soft">
+                                导入字体
+                                <input
+                                    hidden
+                                    disabled={busy}
+                                    type="file"
+                                    aria-label="导入字体"
+                                    accept=".otf,.ttf,.woff,.woff2"
+                                    onChange={(e) => upload(e, true)}
+                                />
+                            </label>
+                            <small className="grow">
+                                {profile.fontName || '预设字体依设备而定，可导入 TTF / OTF / WOFF'}
+                            </small>
+                            {profile.fontData && (
+                                <button
+                                    onClick={async () => {
+                                        try {
+                                            await edit({ fontData: null, fontName: '' })
+                                            update({ family: 0 })
+                                        } catch (e) {
+                                            alert(e.message)
+                                        }
+                                    }}
+                                >
+                                    移除字体
+                                </button>
+                            )}
+                        </div>
+                    </>
+
+                    <>
+                        <h2 className="line">
+                            <PenLine />
+                            默认手写笔
+                        </h2>
+                        {choose('penStyle', '笔迹样式', ['实线', '虚线', '荧光'])}
+                        <div className="line wrap">
+                            <input
+                                aria-label="默认笔色"
+                                type="color"
+                                value={pref.penColor || (pref.dark ? '#78baff' : '#285fe8')}
+                                onChange={(e) => update({ penColor: e.target.value })}
+                            />
+                            <select
+                                aria-label="默认笔宽"
+                                value={pref.penSize || 2}
+                                onChange={(e) => update({ penSize: +e.target.value })}
+                            >
+                                {[1, 2, 4, 6].map((n) => (
+                                    <option key={n} value={n}>
+                                        {n} px
+                                    </option>
+                                ))}
+                            </select>
+                            <label className="line">
                                 <input
                                     type="checkbox"
-                                    checked={!hidden.includes(i)}
-                                    onChange={(e) =>
-                                        update({
-                                            hidden: e.target.checked
-                                                ? hidden.filter((x) => x !== i)
-                                                : [...hidden, i],
-                                        })
-                                    }
+                                    checked={!!pref.penOnly}
+                                    onChange={(e) => update({ penOnly: e.target.checked })}
                                 />
-                                {name}
+                                仅手写笔
                             </label>
-                        ))}
-                        <label className="line">
+                            <button onClick={() => update({ penColor: '' })}>自动笔色</button>
+                        </div>
+                        {choose('paper', '默认草稿纸', ['点阵', '方格', '横线', '白纸', '米黄'])}
+                    </>
+                </section>
+            </div>
+            <section className="panel stack">
+                <h2 className="line">
+                    <LayoutGrid />
+                    首页布局
+                </h2>
+                <div className="line wrap">
+                    {widgets.map((name, i) => (
+                        <label className="line" key={name}>
                             <input
                                 type="checkbox"
-                                checked={!!pref.reverse}
-                                onChange={(e) => update({ reverse: e.target.checked })}
+                                checked={!hidden.includes(i)}
+                                onChange={(e) =>
+                                    update({
+                                        hidden: e.target.checked
+                                            ? hidden.filter((x) => x !== i)
+                                            : [...hidden, i],
+                                    })
+                                }
                             />
-                            交换左右栏
+                            {name}
                         </label>
-                    </div>
-                </section>
-            )}
+                    ))}
+                    <label className="line">
+                        <input
+                            type="checkbox"
+                            checked={!!pref.reverse}
+                            onChange={(e) => update({ reverse: e.target.checked })}
+                        />
+                        交换左右栏
+                    </label>
+                </div>
+            </section>
         </div>
     )
 }

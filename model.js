@@ -22,7 +22,17 @@ export const modes = [
     '考前冲刺',
     '自定义组卷',
 ]
-export const types = ['单选题', '多选题', '判断题', '填空题', '简答题', '计算题']
+export const types = [
+    '单选题',
+    '多选题',
+    '判断题',
+    '填空题',
+    '简答题',
+    '计算题',
+    '名词解释',
+    '材料分析题',
+    '综合题',
+]
 export const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 // 示例题按科目分组，选项使用竖线隔开，客观题答案固定指向原始顺序。
@@ -268,7 +278,7 @@ export function makeRun(list, mode, prefs) {
             ink: [],
             note: [],
             seconds: 0,
-            order: prefs.mix && q.type !== 2 ? shuffle(order) : order,
+            order: prefs.mix && !q.paper && q.type !== 2 ? shuffle(order) : order,
         }
     })
     const id = Date.now()

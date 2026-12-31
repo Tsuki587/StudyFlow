@@ -72,7 +72,7 @@ export function Exams({ db, save, open, data }) {
 export function Settings({
     go,
     open,
-    rights,
+
     scope,
     pref,
     setPref,
@@ -126,7 +126,7 @@ export function Settings({
                 {tab === 1 && (
                     <section className="panel stack">
                         <h2>外观与书写</h2>
-                        <ThemePicker {...{ go, open, rights, pref, setPref }} />
+                        <ThemePicker {...{ go, open, pref, setPref }} />
                         <div className="line wrap">
                             <label className="line">
                                 <input

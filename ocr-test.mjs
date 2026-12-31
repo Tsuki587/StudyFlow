@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
@@ -20,6 +21,8 @@ await page.locator('.edit textarea').first().waitFor({ timeout: 25000 })
 console.log(
     await page.locator('.edit textarea,.edit input').evaluateAll((nodes) => nodes.map((n) => n.value)),
 )
+assert.equal(await page.getByPlaceholder('参考答案，选择题填字母，留空则自评').inputValue(), 'A')
+assert.equal(await page.getByPlaceholder('每行填写一个选项，不含 A、B 等序号').inputValue(), '579\n789')
 await page.getByText('从原页截取插图或公式').click()
 const rect = await page.locator('.crop').boundingBox()
 await page.mouse.move(rect.x + 16, rect.y + 25)

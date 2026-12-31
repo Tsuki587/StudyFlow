@@ -1,3 +1,4 @@
+import { readingOrder } from './layout'
 import { createWorker } from 'tesseract.js'
 import * as CFB from 'cfb'
 import { unzipSync, strFromU8 } from 'fflate'
@@ -93,7 +94,8 @@ function equation(el) {
 }
 export async function docx(bytes, images) {
     const data = unzipSync(bytes, {
-        filter: (f) => /^word\/(media\/|document.xml|_rels\/document.xml.rels)/.test(f.name),
+        filter: (f) =>
+            /^word\/(media\/|document.xml|numbering.xml|styles.xml|_rels\/document.xml.rels)/.test(f.name),
     })
     const xml = (path) => new DOMParser().parseFromString(strFromU8(data['word/' + path]), 'text/xml')
     const doc = xml('document.xml')
@@ -129,12 +131,67 @@ export async function docx(bytes, images) {
     for (const node of [...doc.getElementsByTagNameNS('*', 'br')]) {
         node.replaceWith('\n')
     }
-    return [...doc.getElementsByTagNameNS('*', 'p')].map((p) => p.textContent).join('\n')
+    // 自动编号并不在 w:t 中。按列表实例和级别分别计数，处理重启值与字母选项。
+    const nodes = (el, name) => [...el.getElementsByTagNameNS('*', name)]
+    const attr = (el, key = 'val') => el?.getAttribute('w:' + key)
+    const property = (el, key) => attr(nodes(el, key)[0])
+    const lists = new Map(),
+        styles = new Map()
+    if (data['word/styles.xml']) {
+        for (const el of nodes(xml('styles.xml'), 'style')) styles.set(attr(el, 'styleId'), el)
+    }
+    if (data['word/numbering.xml']) {
+        const defs = xml('numbering.xml')
+        const abstract = new Map(nodes(defs, 'abstractNum').map((el) => [attr(el, 'abstractNumId'), el]))
+        for (const el of nodes(defs, 'num')) {
+            const def = abstract.get(property(el, 'abstractNumId'))
+            if (!def) continue
+            const levels = new Map()
+            for (const level of nodes(def, 'lvl')) {
+                const index = attr(level, 'ilvl')
+                const override = nodes(el, 'lvlOverride').find((v) => attr(v, 'ilvl') === index)
+                const start = Number(
+                    (override && property(override, 'startOverride')) || property(level, 'start') || 1,
+                )
+                levels.set(index, { fmt: property(level, 'numFmt'), start, value: start })
+            }
+            lists.set(attr(el, 'numId'), levels)
+        }
+    }
+    function paragraph(p) {
+        const text = p.textContent.trim()
+        const style = styles.get(property(p, 'pStyle'))
+        const num = nodes(p, 'numPr')[0] || (style && nodes(style, 'numPr')[0])
+        if (!num || !text) return text
+        const list = lists.get(property(num, 'numId'))
+        const index = property(num, 'ilvl') || '0'
+        const level = list?.get(index)
+        if (!level) return text
+        for (const [id, item] of list) if (+id > +index) item.value = item.start
+        const value = level.value++
+        if (level.fmt === 'decimal') return value + '. ' + text
+        if (['upperLetter', 'lowerLetter'].includes(level.fmt))
+            return String.fromCharCode(64 + value) + '. ' + text
+        return text
+    }
+    const lines = []
+    // 表格保留单元格边界，以便识别题号行和答案行。
+    const body = nodes(doc, 'body')[0] || doc.documentElement
+    for (const el of body.children) {
+        if (el.localName === 'tbl') {
+            for (const tr of nodes(el, 'tr')) {
+                const cells = nodes(tr, 'tc').map((cell) => nodes(cell, 'p').map(paragraph).join(' '))
+                lines.push(cells.join('\t'))
+            }
+        } else if (el.localName === 'p') lines.push(paragraph(el))
+        else lines.push(...nodes(el, 'p').map(paragraph))
+    }
+    return lines.join('\n')
 }
 
 let reader
 // Tesseract 的 worker 与 LSTM 核心都在当前安装包内。扫描页只在本地解码。
-export async function recognize(image) {
+export async function recognize(image, layout) {
     if (!reader) {
         const url = URL.createObjectURL(new Blob([OCR_SOURCE], { type: 'application/javascript' }))
         reader = createWorker('chi_sim+eng', 1, {
@@ -146,14 +203,36 @@ export async function recognize(image) {
         await reader
         URL.revokeObjectURL(url)
     }
-    const result = await (await reader).recognize(image)
-    return result.data.text.replace(/([\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])/g, '$1')
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.filter = 'grayscale(1) contrast(1.2)'
+    ctx.drawImage(image, 0, 0)
+    const { data } = await (
+        await reader
+    ).recognize(canvas, { rotateAuto: true }, { text: true, blocks: true })
+    const clean = (text) => text.replace(/([\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])/g, '$1')
+    const fragments = (data.blocks || []).flatMap((b) =>
+        b.paragraphs.flatMap((p) =>
+            p.lines.map(({ text, bbox }) => ({
+                text: clean(text.trim()),
+                x: bbox.x0 / canvas.width,
+                end: bbox.x1 / canvas.width,
+                y: bbox.y0 / canvas.height,
+                bottom: bbox.y1 / canvas.height,
+            })),
+        ),
+    )
+    return readingOrder(fragments, layout).map((row) => ({ ...row, ocr: true }))
 }
 
 // 选区映射回原页像素，避免预览缩放导致截图错位。
-export function Crop({ pages, attach }) {
-    const [page, setPage] = useState(0)
-    const [box, setBox] = useState(null)
+export function Crop({ pages, attach, region, replace }) {
+    const [page, setPage] = useState(region ? pages.indexOf(region.page) : 0)
+    const [box, setBox] = useState(region || null)
     const img = useRef()
     function point(e) {
         const r = img.current.getBoundingClientRect()
@@ -162,13 +241,13 @@ export function Crop({ pages, attach }) {
             Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)),
         ]
     }
-    function cut() {
+    function cut(action) {
         const src = img.current
         const out = document.createElement('canvas')
         out.width = box.w * src.naturalWidth
         out.height = box.h * src.naturalHeight
         out.getContext('2d').drawImage(src, -box.x * src.naturalWidth, -box.y * src.naturalHeight)
-        attach(out.toDataURL('image/jpeg', 0.93))
+        action(out.toDataURL('image/jpeg', 0.93))
     }
     return (
         <details>
@@ -220,9 +299,14 @@ export function Crop({ pages, attach }) {
                     />
                 )}
             </div>
-            <button className="soft" disabled={!box?.w || !box.h} onClick={cut}>
+            <button className="soft" disabled={!box?.w || !box.h} onClick={() => cut(attach)}>
                 将选区附到此题
             </button>
+            {replace && (
+                <button className="soft" disabled={!box?.w || !box.h} onClick={() => cut(replace)}>
+                    用选区替换题图
+                </button>
+            )}
         </details>
     )
 }

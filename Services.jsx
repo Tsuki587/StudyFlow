@@ -241,15 +241,22 @@ export function Assistant({ db, run, open }) {
 export async function generate(list, material) {
     const content = material
         ? '根据以下资料出 5 道单选题，每题包含 text,opts,answer,why。\n' + material
-        : '为以下每题按原序给出 answer 和 why，选择题答案用大写字母。\n' + JSON.stringify(list.map(describe))
+        : '为以下每题给出原始 id 数字、answer 和 why，选择题答案用大写字母。\n' +
+          JSON.stringify(list.map((q, i) => ({ id: i + 1, question: describe(q) })))
     const raw = await ask([
-        { role: 'user', content: content + '\n仅返回 JSON 数组，opts 是字符串数组，其他字段均为字符串。' },
+        {
+            role: 'user',
+            content: content + '\n仅返回 JSON 数组，opts 是字符串数组，id 是数字，其他字段均为字符串。',
+        },
     ])
     const result = JSON.parse(raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1))
     if (!Array.isArray(result) || (!material && result.length !== list.length)) {
         throw Error('生成结果数量不匹配。')
     }
-    return result.map((v, i) => {
+    const ordered = material ? result : list.map((_, i) => result.find((v) => v.id === i + 1))
+    return ordered.map((v, i) => {
+        if (!v || typeof v.answer !== 'string' || typeof v.why !== 'string')
+            throw Error('返回结果缺少题号或答案，请核对模型输出。')
         const q = material ? { text: v.text, opts: v.opts, type: 0, chapter: 'AI 模拟练习' } : list[i]
         if (
             typeof q.text !== 'string' ||

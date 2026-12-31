@@ -115,54 +115,6 @@
     width: 50%;
     height: 50%;
 }
-.pass {
-    position: relative;
-    isolation: isolate;
-    background:
-        radial-gradient(ellipse at right top, #9895ff, transparent 63%),
-        linear-gradient(118deg, #182c61, #4059b6 62%, #605dc7);
-    border-radius: var(--radius);
-    padding: var(--pad);
-    color: white;
-    box-shadow: 0 10px 26px #26367a1c;
-    overflow: hidden;
-}
-.pass .line {
-    gap: 8px;
-    font-weight: 600;
-    letter-spacing: 0.6px;
-}
-.pass .line svg {
-    color: #ffe297;
-}
-.pass h1 {
-    margin: 15px 0 0;
-}
-.pass p {
-    color: #e4ebff;
-    font-size: 13px;
-}
-.crystal {
-    position: absolute;
-    width: 40%;
-    max-height: 144px;
-    right: 2%;
-    top: 0;
-    z-index: -1;
-    filter: drop-shadow(0 8px 8px #1b216535);
-}
-.perks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 20px;
-}
-.perks span {
-    font-size: 12px;
-    padding: 5px 9px;
-    border-radius: 8px;
-    background: #ffffff1f;
-}
 .entries {
     display: grid;
     gap: 4px;

@@ -1,0 +1,383 @@
+// 题型顺序与已有题库一致，旧题库的索引不能调整。
+const names = [
+    '单项选择题|单项选择|单选题|单选|选择题',
+    '多项选择题|多项选择|多选题|多选|不定项选择题',
+    '判断正误题|判断题|判断正误|是非题|判断',
+    '填空题|填空',
+    '简答题|问答题|论述题|简答',
+    '计算分析题|计算题',
+    '名词解释题|名词解释',
+    '材料分析题|案例分析题|材料题',
+    '综合应用题|综合题|应用题',
+]
+const typeNames = names.flatMap((group, i) => group.split('|').map((name) => [name, i]))
+const typeIndex = new Map(typeNames)
+const labels = [...typeIndex.keys()].sort((a, b) => b.length - a.length).join('|')
+const header = new RegExp(
+    '^(?:第?[一二三四五六七八九十百0-9]+(?:大题|部分)?[、.．:：)\\s]+)?[【[(]?(' + labels + ')[】\\])]?(.*)$',
+)
+const inlineType = new RegExp('^(?:[【[(](' + labels + ')[】\\])]|(' + labels + ')[：:])\\s*')
+const number =
+    /^(?:第\s*(\d+)\s*题[.:、：]?|[【\[(](\d+)[】\])][.、]?|(\d+)\s*(?:[、):：]|[.。](?!\d)|(?=\s+[\u4e00-\u9fff])))\s*/
+const solution =
+    /(?:[【\[(]\s*(?:正确答案|参考答案|标准答案|正确选项|答案|答)\s*[】\])]\s*[:：]?|(?:正确答案|参考答案|标准答案|正确选项|答案|答)\s*[:：]|(?:^|\n)(?:参考答案|正确答案|答案)\s*[:：]?(?=\s|[A-H√×]|$))\s*/
+const explanation =
+    /(?:[【\[(]\s*(?:答案解析|试题解析|解析|解题思路|分析|详解)\s*[】\])]\s*[:：]?|(?:答案解析|试题解析|解析|解题思路|分析|详解)\s*[:：]|(?:^|\n)解析(?=\s))\s*/
+const keyHeading =
+    /^[【\[]?(?:参考答案(?:及解析|与解析)?|标准答案|答案汇总|答案与解析|答案及解析|答案解析|答案)[】\]]?\s*[:：]?\s*$/
+const option = /[（(【\[]\s*([A-Ha-h])\s*[)）】\]]|([A-Ha-h])\s*[.．、:：)）]|(?:^|\s)([A-H])(?=[ \t]+\S)/g
+const yes = /^(?:正确|对|是|真|√|✓|✔|T|TRUE)$/i
+const no = /^(?:错误|错|否|假|×|✗|✘|X|F|FALSE)$/i
+
+function normalize(text) {
+    return text
+        .replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248))
+        .replace(/[（]/g, '(')
+        .replace(/[）]/g, ')')
+        .replace(/．/g, '.')
+        .replace(/[\u200b\ufeff]/g, '')
+        .replace(/[ \u00a0\u3000\t]+/g, ' ')
+        .trim()
+}
+
+function heading(line) {
+    const match = line.match(header)
+    if (!match) return null
+    const tail = match[2].trim()
+    if (number.test(line) && (tail.startsWith(':') || tail.startsWith('：') || /^\([对错√×A-H]\)/.test(tail)))
+        return null
+    if (tail && !/^(?:[(:：，,、]|共|每题|每小题|本题|本大题|\d+\s*题)/.test(tail)) return null
+    return typeIndex.get(match[1])
+}
+
+function fields(value) {
+    value = value.replace(/(?:^|\n)我的答案[：:].*?(?=正确答案|\n|$)/g, '\n')
+    const why = explanation.exec(value)
+    const before = why ? value.slice(0, why.index) : value
+    const answer = solution.exec(before)
+    return {
+        question: (answer ? before.slice(0, answer.index) : before).trim(),
+        answer: answer
+            ? before
+                  .slice(answer.index + answer[0].length)
+                  .trim()
+                  .replace(/^[:：]\s*/, '')
+            : '',
+        why: why ? value.slice(why.index + why[0].length).trim() : '',
+    }
+}
+
+function splitOptions(value) {
+    const tokens = []
+    for (const match of value.matchAll(option)) {
+        const letter = (match[1] || match[2] || match[3]).toUpperCase()
+        const index = letter.charCodeAt(0) - 65
+        if (match[3] && index > 0 && !tokens.length) continue
+        if (index === 0) {
+            // 先看有无真正的 A 选项，避免把题干里的 (A) 当选项。
+            if (tokens.length < 2) tokens.length = 0
+            else continue
+        } else if (tokens.length && index <= tokens.at(-1).index) continue
+        const prev = value[match.index - 1]
+        if (match[2] && prev && /[A-Za-z]/.test(prev)) continue
+        tokens.push({ index, at: match.index, after: match.index + match[0].length })
+    }
+    if (tokens.length < 2) return { text: value, opts: [] }
+    const opts = Array(tokens.at(-1).index + 1).fill('')
+    for (const [i, t] of tokens.entries()) {
+        opts[t.index] = value
+            .slice(t.after, tokens[i + 1]?.at)
+            .trim()
+            .replace(/\s*\n\s*/g, ' ')
+    }
+    return { text: value.slice(0, tokens[0].at).trim(), opts }
+}
+
+function compact(value) {
+    return value.toUpperCase().replace(/[\s,，、;；。()【】\[\]和及]/g, '')
+}
+
+function asQuestion(block, reference, chapter) {
+    const { rows, num, hint } = block
+    const raw = rows.map((r) => r.original || r.text).join('\n')
+    const body = fields(block.lines.join('\n'))
+    const key = fields(reference || '')
+    let answer = body.answer || key.answer || key.question
+    let why = body.why || key.why
+    let { text, opts } = hint >= 3 ? { text: body.question, opts: [] } : splitOptions(body.question)
+    const marked = text.match(/\(\s*([A-H](?:[、,， ]*[A-H])*|对|错|√|×|正确|错误)\s*\)/i)
+    if (marked && (opts.length || hint === 2 || yes.test(marked[1]) || no.test(marked[1]))) {
+        answer = answer || marked[1]
+        text = text.replace(marked[0], '（　）')
+    }
+    let type = hint
+    const flag = compact(answer)
+    const judgeOptions =
+        opts.length === 2 &&
+        ((yes.test(opts[0]) && no.test(opts[1])) || (no.test(opts[0]) && yes.test(opts[1])))
+    if (type == null) {
+        if (judgeOptions || (!opts.length && (yes.test(flag) || no.test(flag)))) type = 2
+        else if (opts.length) type = /^[A-H]{2,}$/.test(flag) ? 1 : 0
+        else if (/_{2,}|＿{2,}|\(\s*\)/.test(text)) type = 3
+        else type = 4
+    }
+    if (hint === 0 && block.generic && /^[A-H]{2,}$/.test(flag)) type = 1
+    if (type === 2) {
+        if (yes.test(flag) || no.test(flag)) answer = yes.test(flag) ? 'A' : 'B'
+        else if (judgeOptions && no.test(opts[0]) && /^[AB]$/.test(flag)) answer = flag === 'A' ? 'B' : 'A'
+        else answer = flag
+        opts = ['正确', '错误']
+    } else if (type < 2) {
+        const exact = opts.findIndex((o) => o && o === answer)
+        const letters = answer.match(
+            /^\s*[\[【(]?\s*([A-H](?:[\s、,，;；和及]*[A-H])*)\s*[\]】)]?(?:[。.，,：:；;\s]+([\s\S]+)|[。.]?)$/i,
+        )
+        if (letters) {
+            answer = [...new Set(compact(letters[1]))].sort().join('')
+            if (!why && letters[2]) why = letters[2].trim()
+        } else if (exact >= 0) answer = String.fromCharCode(65 + exact)
+        if (hint == null && /^[A-H]{2,}$/.test(answer)) type = 1
+    }
+    return { chapter, type, text, opts, answer, why, source: { raw, num, rows, reference, hint } }
+}
+
+// 逐行收集，保留原页坐标给左右对照和裁剪。题型标题只影响后续题目。
+function blocksOf(rows) {
+    const blocks = []
+    let hint = null,
+        block = null,
+        generic = false
+    const numbered = rows.some((r) => number.test(r.text) && heading(r.text) === null)
+    for (const row of rows) {
+        const section = heading(row.text)
+        if (section !== null) {
+            hint = section
+            generic = /(?:^|[一二三四五六七八九十、.\s])选择题/.test(row.text)
+            block = null
+            continue
+        }
+        let line = row.text
+        const match = line.match(number)
+        const subitem = match?.[2] && block && !block.parenthesized && block.hint >= 4
+        if (match && !subitem) line = line.slice(match[0].length)
+        const tag = line.match(inlineType)
+        if (tag) line = line.slice(tag[0].length)
+        const taggedNumber = tag && !match && line.match(number)
+        if (taggedNumber) line = line.slice(taggedNumber[0].length)
+        const explicit = taggedNumber || match
+        if (
+            (match && !subitem) ||
+            tag ||
+            (!numbered &&
+                (!block ||
+                    (block.lines.some((v) => solution.test(v)) &&
+                        !explanation.test(line) &&
+                        !solution.test(line) &&
+                        /[?？]$/.test(line))))
+        ) {
+            block = {
+                generic,
+                parenthesized: !!match?.[2],
+                num:
+                    explicit && !subitem
+                        ? Number(explicit[1] || explicit[2] || explicit[3])
+                        : blocks.length + 1,
+                hint: tag ? typeIndex.get(tag[1] || tag[2]) : hint,
+                lines: [],
+                rows: [],
+            }
+            blocks.push(block)
+        }
+        if (!block) continue
+        block.rows.push(row)
+        block.lines.push(line)
+    }
+    return blocks
+}
+
+// 答案索引按题型与原始题号建立，遇到重复项保留歧义，不使用后出现的记录覆盖。
+function answerIndex(text) {
+    const entries = []
+    let hint = null,
+        current,
+        columns = []
+    function add(num, value) {
+        current = { hint, num: Number(num), value }
+        entries.push(current)
+    }
+    for (let line of text.split(/\r?\n/).map(normalize).filter(Boolean)) {
+        if (keyHeading.test(line)) continue
+        const section = heading(line)
+        if (section !== null) {
+            hint = section
+            current = null
+            columns = []
+            line = line.replace(/^.*?[:：]\s*(?=\d)/, '')
+            if (heading(line) !== null) continue
+        }
+        const table = line.match(/^(?:题号|序号)\s*[:：]?\s*([\d\s]+)$/)
+        if (table) {
+            columns = table[1].trim().split(/\s+/)
+            current = null
+            continue
+        }
+        if (columns.length) {
+            const cells = line.replace(/^(?:参考)?答案\s*[:：]?\s*/, '').split(/\s+/)
+            if (cells.length === columns.length) columns.forEach((n, i) => add(n, cells[i]))
+            columns = []
+            continue
+        }
+        const range = line.match(/^(\d+)\s*[-~—–至]\s*(\d+)\s*[:：.、]?\s*([A-H√×对错TF\s,，、]+)$/i)
+        if (range) {
+            const count = Number(range[2]) - Number(range[1]) + 1
+            let values = range[3].split(/[\s,，、]+/)
+            if (values.length === 1) values = Array.from(values[0])
+            if (count === values.length) values.forEach((v, i) => add(Number(range[1]) + i, v))
+            continue
+        }
+        if (!explanation.test(line)) line = line.replace(/^(?:参考)?答案\s*[:：]\s*(?=\d)/, '')
+        const matches = [
+            ...line.matchAll(
+                /(?:^|[\s,，;；、]|(?<=[A-H√×]))(?:第(\d+)题|[【(](\d+)[】)]|(\d+)\s*(?:[、:：)]|[.。](?!\d)|(?=\s*[A-H√×])))[ \t]*/gi,
+            ),
+        ]
+        if (matches.length) {
+            for (const [i, m] of matches.entries()) {
+                add(m[1] || m[2] || m[3], line.slice(m.index + m[0].length, matches[i + 1]?.index).trim())
+            }
+        } else if (current) current.value += '\n' + line
+    }
+    return entries
+}
+
+export function parseQuestions(input, key = '', chapter = '导入练习') {
+    const rows = (typeof input === 'string' ? input.split(/\r\n?|\n/).map((text) => ({ text })) : input)
+        .flatMap((row) => {
+            // 带有独立题型标签的同一行先切开，不能用小数点或年份猜测题界。
+            const parts = row.text.split(/(?<=\S)[ \t]+(?=\d+[.、．]\s*[【\[][^】\]]{1,8}题[】\]])/)
+            return parts.map((original) => ({ ...row, original, text: normalize(original) }))
+        })
+        .filter((row) => row.text)
+    const start = rows.findIndex(
+        (r, i) =>
+            (keyHeading.test(r.text) &&
+                (/(?:汇总|与解析|及解析)/.test(r.text) ||
+                    number.test(rows[i + 1]?.text || '') ||
+                    heading(rows[i + 1]?.text || '') !== null ||
+                    /^(?:题号|序号|\d+\s*[-~—–至])/.test(rows[i + 1]?.text || ''))) ||
+            /^(?:参考答案|答案汇总|答案与解析|答案)\s*[:：]\s*\d+[、.](?!\d)/.test(r.text),
+    )
+    const blocks = blocksOf(start < 0 ? rows : rows.slice(0, start))
+    const byNumber = (items) => {
+        const index = new Map()
+        for (const item of items) {
+            if (!index.has(item.num)) index.set(item.num, [])
+            index.get(item.num).push(item)
+        }
+        return index
+    }
+    const questions = byNumber(blocks)
+    const embedded = byNumber(
+        answerIndex(
+            start < 0
+                ? ''
+                : rows
+                      .slice(start)
+                      .map((r) => r.text)
+                      .join('\n'),
+        ),
+    )
+    const external = byNumber(answerIndex(key))
+    return blocks.map((block) => {
+        const candidates = (entries) =>
+            (entries.get(block.num) || []).filter(
+                (v) => v.hint === null || block.hint === null || v.hint === block.hint,
+            )
+        let values = candidates(embedded)
+        if (!values.length) values = candidates(external)
+        const unique =
+            values.length === 1 &&
+            questions
+                .get(block.num)
+                .filter(
+                    (other) =>
+                        values[0].hint === null || other.hint === null || values[0].hint === other.hint,
+                ).length === 1
+        const q = asQuestion(block, unique ? values[0].value : '', chapter)
+        if (!unique && values.length && !q.answer) q.source.ambiguous = true
+        if (unique && q.answer) {
+            const supplied = asQuestion(
+                {
+                    ...block,
+                    lines: [q.text, ...q.opts.map((opt, i) => String.fromCharCode(65 + i) + '. ' + opt)],
+                },
+                values[0].value,
+                chapter,
+            )
+            if (supplied.answer && supplied.answer !== q.answer) q.source.conflict = true
+        }
+        return q
+    })
+}
+
+export function matchAnswers(list, text) {
+    const entries = answerIndex(text)
+    const updated = new Map()
+    for (const q of list) {
+        const { num } = q.source
+        const matches = entries.filter((v) => v.num === num && (v.hint === null || v.hint === q.type))
+        const entry = matches[0]
+        if (!entry) continue
+        if (
+            matches.length > 1 ||
+            list.some(
+                (other) =>
+                    other !== q &&
+                    other.source.num === num &&
+                    (entry.hint === null || entry.hint === other.type),
+            )
+        ) {
+            updated.set(q, { ...q, source: { ambiguous: true } })
+            continue
+        }
+        const value = asQuestion(
+            {
+                num,
+                rows: [],
+                lines: [q.text, ...q.opts.map((opt, i) => String.fromCharCode(65 + i) + '. ' + opt)],
+                hint: q.source.hint ?? (q.type >= 4 ? q.type : null),
+            },
+            entry.value,
+            q.chapter,
+        )
+        updated.set(q, {
+            type: value.type,
+            opts: value.opts,
+            answer: value.answer,
+            why: value.why,
+            source: { reference: entry.value, ambiguous: false },
+        })
+    }
+    return updated
+}
+
+export function review(q) {
+    if (!q.text.trim() || !q.chapter.trim()) return [2, '缺少题干或章节']
+    if (q.type < 3) {
+        if (q.opts.length < 2 || q.opts.some((v) => !v.trim())) return [2, '选项不完整']
+        if (
+            q.answer &&
+            ([...q.answer].some((c) => !/[A-Z]/.test(c) || c.charCodeAt(0) - 65 >= q.opts.length) ||
+                (q.type !== 1 && q.answer.length !== 1))
+        )
+            return [2, '答案与选项不符']
+    }
+    if (q.source?.conflict) return [1, '题内答案和答案表不一致']
+    if (q.source?.ambiguous && !q.answer) return [1, '重号答案，需核对']
+    if (!q.answer) return [1, '缺少答案，可自评']
+    if (q.paper) return [1, '请核对题图边界']
+    if (q.ai) return [1, '请核对 AI 结果']
+    if (q.type === 1 && q.answer.length === 1) return [1, '多选题仅有一个答案']
+    if (q.source?.rows?.some((r) => r.ocr)) return [1, '请核对扫描文字']
+    return [0, '结构完整']
+}

@@ -3,23 +3,6 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {permissions,features} from './membership.js'
-
-const owner={id:'github-238653660',provider:'github',githubId:238653660}
-const guest={id:'local-1',provider:'local',login:'Tsuki587'}
-assert.equal(permissions({...guest,githubId:owner.githubId},null,false).owner,false)
-assert.equal(permissions({...owner,githubId:123,login:'Tsuki587'}).owner,false)
-assert.equal(permissions({...guest,github:{githubId:owner.githubId,login:'Tsuki587'}},null,false).owner,true)
-assert.equal(permissions({...guest,github:{githubId:123,login:'Tsuki587'}},null,false).owner,false)
-const grant={account:guest.id,features:['themes'],expires:Date.now()+100000}
-for(const key of Object.keys(features)){
-    assert.equal(permissions(owner,null,false).can(key),true)
-    assert.equal(permissions(null).can(key),true)
-    assert.equal(permissions(guest,grant,false).can(key),key==='themes')
-    assert.equal(permissions(guest,{...grant,expires:0},false).can(key),false)
-    assert.equal(permissions({...guest,id:'local-2'},grant,false).can(key),false)
-}
-
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
 const page=await browser.newPage({viewport:{width:1280,height:800},offline:true})
 page.setDefaultTimeout(6500)
@@ -79,7 +62,7 @@ try{
     await nav('注册邮箱账号')
     await page.locator('.app.t0').waitFor()
     await click('个人中心')
-    await shows('免费体验')
+    await btn('绑定 GitHub').waitFor()
     await click('编辑资料')
     await label('昵称').fill('本机用户')
     await label('上传头像').setInputFiles('preview/profile.png')
@@ -138,7 +121,7 @@ try{
     await click('个人中心')
     await shows('本机用户')
     await shows('@Tsuki587')
-    await shows('永久会员')
+    await shows('我的徽章')
     await shot('bound')
     await nav('退出登录')
     await page.reload()
@@ -146,11 +129,10 @@ try{
     await nav('登录邮箱账号')
     await click('个人中心')
     await shows('@Tsuki587')
-    await shows('永久会员')
+    await shows('我的徽章')
     page.once('dialog',d=>d.accept())
     await nav('解除绑定 GitHub')
     await click('个人中心')
-    await shows('免费体验')
     await btn('绑定 GitHub').waitFor()
     await nav('退出登录')
     await click('个人中心')
@@ -163,7 +145,7 @@ try{
     })
     await page.locator('dialog').waitFor({state:'detached'})
     await click('个人中心')
-    await shows('永久会员')
+    await shows('我的徽章')
     await shot('owner-test')
     await page.setViewportSize({width:1024,height:640})
     await shot('owner-compact')
@@ -181,5 +163,5 @@ try{
     await page.reload()
     await click('个人中心')
     await btn('登录 / 注册').waitFor()
-    console.log('本机账号、改密、头像、登录隔离、会员授权、模拟 GitHub 登录、会话过期与外观通过')
+    console.log('本机账号、改密、头像、登录隔离、模拟 GitHub 登录、会话过期与外观通过')
 }finally{await browser.close()}

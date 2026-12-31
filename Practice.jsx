@@ -51,7 +51,7 @@ function Choices({ q, item, locked, show, change }) {
         return (
             <button key={idx} disabled={locked} className={'option ' + style} onClick={() => pick(v)}>
                 <b>{letters[i]}</b>
-                <MathText text={q.opts[idx]} />
+                {(!q.paper||q.type===2) && <MathText text={q.opts[idx]} />}
             </button>
         )
     })
@@ -245,7 +245,7 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                                 <small>{q.chapter}</small>
                             </div>
                             <h3>
-                                {run.at + 1}. <MathText text={q.text} />
+                                {run.at + 1}. {q.paper ? '请参照原卷作答' : <MathText text={q.text} />}
                             </h3>
                             <Pictures q={q} />
                             <Choices

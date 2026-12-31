@@ -1,0 +1,95 @@
+dialog:has(.intake) {
+    width: min(740px, 96vw);
+    max-height: 94dvh;
+}
+dialog:has(.intake .checks) {
+    width: min(1240px, 96vw);
+}
+.intake fieldset {
+    border: none;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.intake details {
+    margin: 0;
+}
+.intake summary {
+    padding: 6px 0;
+}
+.intake [role='status']:not(:empty) {
+    margin: 12px 0;
+}
+.intake .checks {
+    border-top: 1px solid var(--line);
+    margin-top: 16px;
+    padding-top: 14px;
+}
+.compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+}
+.compare .original {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+.original > textarea {
+    min-height: 210px;
+    flex: 1;
+    line-height: 1.8;
+    background: var(--bg);
+}
+.original .keyText {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.original .crop {
+    max-width: 520px;
+}
+.compare .edit {
+    gap: 8px;
+}
+.compare .stack {
+    gap: 12px;
+}
+.compare h3 {
+    line-height: 40px;
+}
+.compare .edit .line {
+    flex-wrap: wrap;
+}
+.checkLabel {
+    padding: 4px 10px;
+    border-radius: 9px;
+    font-size: 13px;
+}
+.level0 {
+    color: #127450;
+    background: #e0f9ed;
+}
+.level1 {
+    color: #935711;
+    background: #fff2d4;
+}
+.level2 {
+    color: #a53242;
+    background: #ffe1e5;
+}
+@media (max-width: 750px) {
+    .compare {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .original > textarea {
+        min-height: 140px;
+    }
+    .intake .track > * {
+        padding: 0 3px;
+        font-size: 13px;
+    }
+}

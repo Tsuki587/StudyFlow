@@ -4,7 +4,7 @@ import { loadSpace, store } from './store'
 
 const sessionKey = 'identity.session'
 const profileKey = (id) => 'identity.profile.' + id
-const lifetime = 30 * 86400000 // 本机保持登录三十天，会员期限和登录期限分开。
+const lifetime = 30 * 86400000 // 本机保持登录三十天。
 export const clientId = GITHUB_CLIENT_ID
 const localKey = (email) => 'identity.email.' + email.trim().toLowerCase()
 let sessionListener = null
@@ -52,7 +52,6 @@ async function verifier(password) {
     return { salt, digest: await derive(password, salt), fails: 0, until: 0 }
 }
 
-// 登录名与会员身份分开存放。即使本地昵称与站主相同也只有体验权限。
 export async function register(email, password) {
     const address = email.trim().toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {

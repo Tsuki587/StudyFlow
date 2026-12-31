@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-    Crown,
     Palette,
     ChevronRight,
     LogOut,
@@ -18,8 +17,16 @@ import {
     Unlink,
     Copy,
 } from 'lucide-react'
-import { register, authenticate, enter, signOut, githubLogin, bindGithub, unbindGithub, clientId } from './accounts'
-import { features } from './membership'
+import {
+    register,
+    authenticate,
+    enter,
+    signOut,
+    githubLogin,
+    bindGithub,
+    unbindGithub,
+    clientId,
+} from './accounts'
 import { percent, day } from './model'
 import { Glass } from './Glass'
 
@@ -165,10 +172,16 @@ function DeviceCode({ code, open }) {
                 </button>
             </div>
             <p>输入设备码后，还需在 GitHub 点击「Authorize」。返回后 App 会自动检查。</p>
-            <button className="soft" aria-pressed={checking} onClick={() => {
-                setChecking(true)
-                window.dispatchEvent(new Event('studyflow:github-check'))
-            }}>已授权，检查结果</button>
+            <button
+                className="soft"
+                aria-pressed={checking}
+                onClick={() => {
+                    setChecking(true)
+                    window.dispatchEvent(new Event('studyflow:github-check'))
+                }}
+            >
+                已授权，检查结果
+            </button>
             {checking && <p role="status">正在等待 GitHub 返回授权结果。</p>}
             <button onClick={() => open('')}>取消</button>
         </div>
@@ -203,8 +216,8 @@ export function BindGithub({ identity, open }) {
     return (
         <div className="stack">
             <p>
-                将当前邮箱账号 <strong>{identity?.address}</strong> 与你的 GitHub
-                账号绑定。授权时仅读取 GitHub 公开身份，不保存密码或访问令牌，原有题库与学习记录会完整保留。
+                将当前邮箱账号 <strong>{identity?.address}</strong> 与你的 GitHub 账号绑定。授权时仅读取
+                GitHub 公开身份，不保存密码或访问令牌，原有题库与学习记录会完整保留。
             </p>
             {error && <p role="alert">{error}</p>}
             <button disabled={busy} className="github" onClick={startBind}>
@@ -328,36 +341,7 @@ export function Login({ identity, open }) {
     )
 }
 
-function Crystal() {
-    return (
-        <svg className="crystal" viewBox="0 0 160 140" aria-hidden="true">
-            <defs>
-                <linearGradient id="facet" x2=".4" y2="1">
-                    <stop stopColor="#fff" />
-                    <stop offset="1" stopColor="#68ceff" />
-                </linearGradient>
-            </defs>
-            <g fill="none" stroke="#fff" opacity=".48" transform="rotate(-25 80 70)">
-                <ellipse cx="80" cy="70" rx="79" ry="32" />
-                <ellipse cx="80" cy="70" rx="86" ry="37" opacity=".5" />
-            </g>
-            <g transform="rotate(12 80 70)">
-                <path fill="#a3d7ff" d="M25 52 48 26h64l23 26-55 65Z" />
-                <path fill="#ebfaff" d="m25 52 23-26 11 26 21-26 21 26 11-26 23 26Z" />
-                <path fill="url(#facet)" d="M59 52h42l-21 65Z" />
-                <path fill="#70a9ff" d="M25 52h34l21 65Z" />
-                <path fill="#8191ff" d="M101 52h34l-55 65Z" />
-                <path fill="#fff" d="m108 36 4 12 13 4-13 4-4 13-4-13-13-4 13-4z" />
-            </g>
-            <path
-                fill="#fff"
-                d="m24 16 2 7 7 2-7 2-2 7-2-7-7-2 7-2zm113 70 3 10 10 3-10 3-3 10-3-10-10-3 10-3z"
-            />
-        </svg>
-    )
-}
-
-export function Profile({ db, profile, identity, rights, go, open, edit, space }) {
+export function Profile({ db, profile, identity, go, open, edit, space }) {
     const days = new Set(db.logs.map((x) => day(0, x.time))).size
     const correct = db.logs.filter((x) => x.ok).length
     const awards = [
@@ -367,7 +351,7 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
         [Flame, '常青', '学习满 7 天', days >= 7],
         [Medal, '千题达人', '完成 1000 题', db.logs.length >= 1000],
     ]
-    const active = rights.can('badges') ? profile['award' + space] : undefined
+    const active = profile['award' + space]
     const stats = [
         ['学习天数', days],
         ['累计答题', db.logs.length],
@@ -397,9 +381,7 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                         {identity?.login
                             ? 'GitHub · @' + identity.login
                             : identity?.address
-                              ? '邮箱账号 · ' +
-                                identity.address +
-                                (identity.github ? ' · 已绑定 GitHub' : '')
+                              ? '邮箱账号 · ' + identity.address + (identity.github ? ' · 已绑定 GitHub' : '')
                               : '游客 · 仅保存在本机'}
                     </p>
                     {profile.bio && <p>{profile.bio}</p>}
@@ -441,56 +423,38 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                             ))}
                         </div>
                     </section>
-                    {rights.can('badges') && (
-                        <section className="panel stack">
-                            <div className="line">
-                                <h2>我的徽章</h2>
-                                <small>
-                                    {awards.filter((a) => a[3]).length} / {awards.length} 已解锁
-                                </small>
-                            </div>
-                            <div className="awards">
-                                {awards.map(([Icon, title, reason, unlocked], i) => (
-                                    <button
-                                        key={title}
-                                        disabled={!unlocked}
-                                        aria-pressed={active === i}
-                                        title={reason}
-                                        onClick={() =>
-                                            edit({ ['award' + space]: active === i ? null : i }).catch((e) =>
-                                                alert(e.message),
-                                            )
-                                        }
-                                    >
-                                        <span>
-                                            <Icon />
-                                        </span>
-                                        {title}
-                                        <small>{active === i ? '佩戴中' : reason}</small>
-                                    </button>
-                                ))}
-                            </div>
-                            <small>点击已解锁的徽章可佩戴，再次点击即可取下。</small>
-                        </section>
-                    )}
+                    <section className="panel stack">
+                        <div className="line">
+                            <h2>我的徽章</h2>
+                            <small>
+                                {awards.filter((a) => a[3]).length} / {awards.length} 已解锁
+                            </small>
+                        </div>
+                        <div className="awards">
+                            {awards.map(([Icon, title, reason, unlocked], i) => (
+                                <button
+                                    key={title}
+                                    disabled={!unlocked}
+                                    aria-pressed={active === i}
+                                    title={reason}
+                                    onClick={() =>
+                                        edit({ ['award' + space]: active === i ? null : i }).catch((e) =>
+                                            alert(e.message),
+                                        )
+                                    }
+                                >
+                                    <span>
+                                        <Icon />
+                                    </span>
+                                    {title}
+                                    <small>{active === i ? '佩戴中' : reason}</small>
+                                </button>
+                            ))}
+                        </div>
+                        <small>点击已解锁的徽章可佩戴，再次点击即可取下。</small>
+                    </section>
                 </div>
                 <div className="stack">
-                    <section className="pass">
-                        <Crystal />
-                        <div className="line">
-                            <Crown />
-                            StudyFlow Pro
-                        </div>
-                        <h1>{rights.label}</h1>
-                        <p>{rights.owner ? '专属身份 · 全部权益永久有效' : '当前免费开放，无需付费'}</p>
-                        <div className="perks">
-                            {Object.entries(features)
-                                .filter(([key]) => rights.can(key))
-                                .map(([key, label]) => (
-                                    <span key={key}>{label}</span>
-                                ))}
-                        </div>
-                    </section>
                     <section className="panel entries">
                         <button onClick={() => go(8)}>
                             <Palette />
@@ -512,7 +476,9 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                         {identity?.provider === 'local' && identity.github && (
                             <button
                                 onClick={() => {
-                                    if (confirm('确定解除与 GitHub @' + identity.github.login + ' 的绑定吗？')) {
+                                    if (
+                                        confirm('确定解除与 GitHub @' + identity.github.login + ' 的绑定吗？')
+                                    ) {
                                         unbindGithub(identity).catch((e) => alert(e.message))
                                     }
                                 }}

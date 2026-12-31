@@ -59,6 +59,10 @@ await p.locator('input[multiple]').setInputFiles([
     { name: '公式.docx', mimeType: 'application/zip', buffer: Buffer.from(modern) },
 ])
 await p.getByPlaceholder('选择或输入科目').fill('测试')
+await p.getByText('确认导入 2 题').waitFor()
+assert.equal(await p.getByPlaceholder('题干', { exact: true }).inputValue(), '旧版试题')
+assert.equal(await p.getByPlaceholder('参考答案，选择题填字母，留空则自评').inputValue(), 'B')
+await p.getByRole('button', { name: '下一题', exact: true }).tap()
 await p.locator('.edit .katex').first().waitFor()
 await p.getByRole('button', { name: '确认导入 2 题' }).tap()
 await p.getByRole('button', { name: '设置', exact: true }).tap()

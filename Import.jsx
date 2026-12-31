@@ -1,124 +1,21 @@
 import { valid } from './store'
 import { generate } from './Services'
-import { useState, useRef, useEffect } from 'react'
-import { strFromU8 } from 'fflate'
-import { binaryWord, docx, recognize, MathText, Pictures, Crop } from './Documents'
-import { getDocument } from 'pdfjs-dist/build/pdf.mjs'
-import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs'
-import { letters, types } from './model'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { MathText, Pictures, Crop } from './Documents'
+import { types } from './model'
 import { FileUp, Plus, Trash2 } from 'lucide-react'
-
-// PDF.js 4.10 的内置 worker 接口见 build/pdf.mjs:12420。
-// 通过内嵌 CMap 取代网络请求，接口格式见同一文件第 6032 行。
-globalThis.pdfjsWorker = { WorkerMessageHandler }
-class Maps {
-    async fetch({ name }) {
-        return { cMapData: Uint8Array.from(atob(CMAPS[name]), (c) => c.charCodeAt(0)), isCompressed: true }
-    }
-}
-async function extract(file, images, pages, scan, report) {
-    if (file.type.startsWith('image/') || /\.(png|jpg|jpeg|webp)$/i.test(file.name)) {
-        const src = URL.createObjectURL(file)
-        pages.push({ src, title: file.name })
-        report('正在离线识别 ' + file.name)
-        return await recognize(file)
-    }
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    if (/\.doc$/i.test(file.name)) {
-        return binaryWord(bytes)
-    }
-    if (/\.docx$/i.test(file.name)) {
-        return docx(bytes, images)
-    }
-    if (!/\.pdf$/i.test(file.name)) {
-        return strFromU8(bytes)
-    }
-    const pdf = await getDocument({ data: bytes, CMapReaderFactory: Maps, isEvalSupported: false }).promise
-    const lines = []
-    for (let n = 1; n <= pdf.numPages; n++) {
-        const page = await pdf.getPage(n)
-        const content = await page.getTextContent()
-        const title = file.name + ' · 第 ' + n + ' 页'
-        const ocr = scan || !content.items.some((i) => i.str.trim())
-        report((ocr ? '正在离线识别 ' : '读取 ') + title + ' / ' + pdf.numPages)
-        const canvas = document.createElement('canvas')
-        const viewport = page.getViewport({ scale: 1600 / page.getViewport({ scale: 1 }).width })
-        canvas.width = viewport.width
-        canvas.height = viewport.height
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
-        pages.push({ title, src: URL.createObjectURL(blob) })
-        page.cleanup()
-        if (ocr) {
-            lines.push(await recognize(canvas), '\n')
-            continue
-        }
-        let y
-        for (const part of content.items) {
-            const row = part.transform[5]
-            if (y !== undefined && Math.abs(row - y) > 3) {
-                lines.push('\n')
-            }
-            lines.push(part.str)
-            y = row
-        }
-        lines.push('\n')
-    }
-    await pdf.destroy()
-    return lines.join('')
-}
-
-// 解析题号与原始选项。尾部集中答案和单独答案文件均按题号匹配。
-function parse(text, key, chapter) {
-    const [body, tail = ''] = text.split(
-        /(?:^|\n)\s*(?:参考答案|答案汇总|答案与解析|答案)\s*[:：]?\s*(?=\d+[.、)．])/,
-    )
-    const keys = new Map()
-    const answers = (tail + '\n' + key).trim()
-    const matches = [...answers.matchAll(/(?:^|\s)(\d+)[.、)．]\s*/g)]
-    for (const [i, m] of matches.entries()) {
-        const value = answers.slice(m.index + m[0].length, matches[i + 1]?.index).trim()
-        keys.set(m[1], value)
-    }
-    const blocks = body.trim().split(/\n\s*(?=\d+[.、)．])/)
-    const numbered = blocks.some((x) => /^\d+[.、)．]/.test(x))
-    const out = []
-    for (const b of blocks) {
-        const num = b.match(/^(\d+)[.、)．]\s*/)
-        if (numbered && !num) {
-            continue
-        }
-        const [stem, why = ''] = b.slice(num ? num[0].length : 0).split(/【?解析】?\s*[:：]?/)
-        const [question, raw = ''] = stem.split(/【?(?:参考)?答案】?\s*[:：]?/)
-        const [text, ...opts] = question.split(/(?:^|\s)[A-H][.、)．]\s*/).map((x) => x.trim())
-        const [reference, explanation = ''] = (keys.get(num?.[1]) || '').split(/【?解析】?\s*[:：]?/)
-        let answer = raw.trim() || reference.trim()
-        const judge = /^(正确|错误|√|×)$/.test(answer)
-        if (judge) {
-            answer = /^(正确|√)$/.test(answer) ? 'A' : 'B'
-        }
-        if (judge && !opts.length) {
-            opts.push('正确', '错误')
-        }
-        if (opts.length) {
-            answer = answer
-                .toUpperCase()
-                .replace(/[、,\s，]/g, '')
-                .split('')
-                .sort()
-                .join('')
-        }
-        const type = judge ? 2 : opts.length ? (answer.length > 1 ? 1 : 0) : /_{2,}/.test(text) ? 3 : 4
-        out.push({ text, opts, why: (why || explanation).trim(), answer, type, chapter })
-    }
-    return out
-}
+import { Glass } from './Glass'
+import { extract, prepare } from './extract'
+import { parseQuestions, review, matchAnswers } from './question-parser'
+import { recognizeBatch } from './recognition'
+import './intake.css'
 
 export function Editor({ q, edit, remove, pages = [] }) {
     return (
         <section className="edit">
             <div className="line">
                 <select
+                    aria-label="题型"
                     value={q.type}
                     onChange={(e) => {
                         const type = +e.target.value
@@ -151,7 +48,13 @@ export function Editor({ q, edit, remove, pages = [] }) {
             )}
             <Pictures q={q} />
             {q.images?.length > 0 && (
-                <button onClick={() => edit({ images: q.images.slice(0, -1) })}>移除末张插图</button>
+                <button
+                    onClick={() =>
+                        edit({ images: q.images.slice(0, -1), paper: q.images.length > 1 && q.paper })
+                    }
+                >
+                    移除末张插图
+                </button>
             )}
             {pages.length > 0 && (
                 <Crop pages={pages} attach={(src) => edit({ images: [...(q.images || []), src] })} />
@@ -167,10 +70,111 @@ export function Editor({ q, edit, remove, pages = [] }) {
             <input
                 value={q.answer}
                 placeholder="参考答案，选择题填字母，留空则自评"
-                onChange={(e) => edit({ answer: e.target.value })}
+                onChange={(e) =>
+                    edit({
+                        answer:
+                            q.type < 3
+                                ? [...new Set(e.target.value.toUpperCase().replace(/[、，,\s]/g, ''))]
+                                      .sort()
+                                      .join('')
+                                : e.target.value,
+                    })
+                }
             />
             <textarea value={q.why} placeholder="解析" onChange={(e) => edit({ why: e.target.value })} />
         </section>
+    )
+}
+
+const blank = { type: 4, opts: [], text: '', answer: '', why: '', chapter: '手动录入' }
+const filters = ['全部', '结构完整', '待核对', '异常']
+const modes = ['离线识别', '混合识别', 'AI 识别', '原卷刷题']
+
+function Compare({ q, pages, patch, remove, split, merge, rerun, ai, busy }) {
+    const [raw, write] = useState(q.source?.raw || '')
+    const [part, pick] = useState(0)
+    const regions = q.source?.regions || []
+    const [level, reason] = review(q)
+    const sourcePages = regions.length ? regions.map((r) => r.page) : q.source ? [] : pages
+    return (
+        <div className="compare">
+            <div className="original">
+                <div className="line wrap">
+                    <h3 className="grow">原文对照</h3>
+                    {q.source?.num && <span className="tag">原题 {q.source.num}</span>}
+                    {q.source?.hint != null && <small>{types[q.source.hint]}</small>}
+                </div>
+                {sourcePages.length > 0 && (
+                    <Crop
+                        key={part}
+                        pages={sourcePages}
+                        region={regions[part]}
+                        attach={(src) => patch({ images: [...(q.images || []), src] })}
+                        replace={(src) => {
+                            const images = q.paper ? [...q.images] : []
+                            images[q.paper ? Math.min(part, images.length) : 0] = src
+                            patch({ paper: true, images })
+                        }}
+                    />
+                )}
+                {regions.length > 1 && (
+                    <select aria-label="原卷区域" value={part} onChange={(e) => pick(+e.target.value)}>
+                        {regions.map((region, i) => (
+                            <option key={i} value={i}>
+                                {i + 1} · {region.page.title}
+                            </option>
+                        ))}
+                    </select>
+                )}
+                {q.source && (
+                    <>
+                        <textarea aria-label="原题文字" value={raw} onChange={(e) => write(e.target.value)} />
+                        {q.source.reference && (
+                            <p className="keyText">匹配的参考答案　{q.source.reference}</p>
+                        )}
+                        <div className="line wrap">
+                            <button
+                                className="soft"
+                                disabled={!raw.trim() || busy}
+                                onClick={() => rerun(raw)}
+                            >
+                                重新拆题
+                            </button>
+                            <button className="soft" disabled={busy || !raw.trim()} onClick={() => ai(raw)}>
+                                AI 重识别
+                            </button>
+                        </div>
+                        <small>AI 重识别会将本题文字和参考答案发送至你配置的接口。</small>
+                    </>
+                )}
+                {q.paper && <p>确认题图不含答案。展开原页，拖动手写笔重新框选，可替换当前题图。</p>}
+            </div>
+            <div className="stack">
+                <div className="line wrap">
+                    <h3 className="grow">识别结果</h3>
+                    <span className={'checkLabel level' + level}>{reason}</span>
+                </div>
+                <Editor q={q} edit={patch} remove={remove} />
+                <div className="line wrap">
+                    <button disabled={!merge} onClick={merge}>
+                        合并到上题
+                    </button>
+                    <button disabled={!q.text.includes('\n')} onClick={split}>
+                        从首个换行拆分
+                    </button>
+                    {q.images?.length > 0 && (
+                        <label className="line">
+                            <input
+                                type="checkbox"
+                                checked={!!q.paper}
+                                onChange={(e) => patch({ paper: e.target.checked })}
+                            />
+                            用题图作答
+                        </label>
+                    )}
+                </div>
+            </div>
+        </div>
     )
 }
 
@@ -180,292 +184,479 @@ export function Importer({ db, save, open, path }) {
     const [key, setKey] = useState('')
     const [list, setList] = useState([])
     const [msg, setMsg] = useState('')
-    const [scan, setScan] = useState(false)
-    const [pages, setPages] = useState([])
-    const resources = useRef([])
-    useEffect(() => () => resources.current.forEach((x) => URL.revokeObjectURL(x.src)), [])
     const [busy, setBusy] = useState(false)
+    const [mode, chooseMode] = useState(0)
+    const [scan, setScan] = useState(false)
+    const [layout, setLayout] = useState(0)
+    const [pages, setPages] = useState([])
+    const [filter, filterBy] = useState(0)
+    const [selected, select] = useState(0)
+    const [previous, remember] = useState(null)
+    const resources = useRef([])
+    useEffect(() => () => resources.current.forEach((p) => URL.revokeObjectURL(p.src)), [])
+    const checks = useRef()
+    const wasEmpty = useRef(true)
+    useLayoutEffect(() => {
+        if (list.length && wasEmpty.current) checks.current.scrollIntoView({ block: 'start' })
+        wasEmpty.current = !list.length
+    }, [list.length])
+    const levels = list.map((q) => review(q)[0] + 1)
+    const visible = list.map((_, i) => i).filter((i) => !filter || levels[i] === filter)
+    const at = visible.includes(selected) ? selected : visible[0]
+    const current = list[at]
+    const pos = visible.indexOf(at)
+    function focus(index) {
+        filterBy(0)
+        select(Math.max(0, index))
+    }
+    function patch(changes) {
+        remember(null)
+        setList(list.map((q, i) => (i === at ? { ...q, ...changes } : q)))
+        if (filter) focus(at)
+    }
+    function replace(count, items, start = at) {
+        remember({ list, index: start })
+        setList([...list.slice(0, start), ...items, ...list.slice(start + count)])
+        focus(Math.min(start, list.length - count + items.length - 1))
+    }
+    function undo() {
+        setList(previous.list)
+        focus(previous.index)
+        remember(null)
+    }
+    async function task(action) {
+        setBusy(true)
+        setMsg('')
+        try {
+            await action()
+        } catch (e) {
+            setMsg('处理失败。' + e.message)
+        } finally {
+            setBusy(false)
+        }
+    }
+    function append(bank) {
+        if (!bank.length) {
+            setMsg('未识别出题目，请检查原文或选择 OCR。')
+            return
+        }
+        setList([...list, ...bank])
+        remember(null)
+        focus(list.length)
+        setMsg(mode === 1 || mode === 2 ? '已生成本机预览。核对发送范围后，点击下方 AI 识别。' : '')
+    }
     async function read(files, isKey) {
         const bank = []
-        const previews = []
-        setBusy(true)
-        setMsg('正在读取…')
-        try {
-            for (const file of files) {
-                if (/\.json$/i.test(file.name)) {
-                    const { bank: copy } = JSON.parse(await file.text())
-                    if (!valid(copy)) {
-                        throw Error('请选择导出的题库文件。')
-                    }
-                    bank.push(...copy.questions)
-                    setName(copy.subjects[0].name)
-                    continue
-                }
-                const images = []
-                const raw = await extract(file, images, previews, scan, setMsg)
-                if (!raw.trim()) {
-                    if (!isKey && previews.length) {
-                        for (const page of previews.filter(
-                            (p) => p.title === file.name || p.title.startsWith(file.name + ' · '),
-                        )) {
-                            const src = await new Promise((resolve) => {
-                                const reader = new FileReader()
-                                reader.onload = () => resolve(reader.result)
-                                fetch(page.src)
-                                    .then((r) => r.blob())
-                                    .then((blob) => reader.readAsDataURL(blob))
-                            })
-                            bank.push({
-                                type: 4,
-                                text: '请参照附图作答',
-                                opts: [],
-                                answer: '',
-                                why: '',
-                                chapter: file.name,
-                                images: [src],
-                            })
-                        }
-                        continue
-                    }
-                    throw Error('未识别出文字，请检查文件或调整清晰度。')
-                }
-                if (isKey) {
-                    setKey(raw)
-                } else {
-                    for (const q of parse(raw, key, file.name.replace(/\.\w+$/, ''))) {
-                        q.images = []
-                        function extractFigure(value) {
-                            return value.replace(/【图(\d+)】/g, (_, i) => {
-                                q.images.push(images[i])
-                                return ''
-                            })
-                        }
-                        q.text = extractFigure(q.text)
-                        q.opts = q.opts.map(extractFigure)
-                        bank.push(q)
-                    }
-                }
+        const all = []
+        for (const file of files) {
+            if (/\.json$/i.test(file.name)) {
+                const { bank: copy } = JSON.parse(await file.text())
+                if (!valid(copy)) throw Error('请选择导出的题库文件。')
+                bank.push(...copy.questions)
+                setName(copy.subjects[0].name)
+                continue
             }
-            if (!isKey) {
-                setList([...list, ...bank])
-                setPages([...pages, ...previews])
+            const images = [],
+                previews = []
+            let rows
+            try {
+                rows = await extract(file, images, previews, scan, layout, setMsg)
+            } finally {
+                resources.current.push(...previews)
             }
-            setMsg(isKey ? '答案已读取，请继续导入题目。' : '')
-        } catch (err) {
-            setMsg('读取失败。' + err.message)
-        } finally {
-            resources.current.push(...previews)
-            setBusy(false)
+            if (isKey) {
+                setKey(rows.map((r) => r.text).join('\n'))
+                setMsg('答案已读取，可匹配当前预览或继续导入。')
+                return
+            }
+            const chapter = file.name.replace(/\.\w+$/, '')
+            if (mode === 3 && !previews.length)
+                throw Error('原卷模式支持 PDF 或图片，Word 可另存为 PDF 后导入。')
+            if (!rows.length && !previews.length) throw Error('未读到文字，请检查文件内容。')
+            const questions = await prepare(
+                rows,
+                files.length > 1 ? '' : key,
+                chapter,
+                images,
+                previews,
+                mode === 3,
+            )
+            bank.push(...questions)
+            all.push(...previews)
         }
+        if (files.length > 1 && key.trim()) {
+            const answers = matchAnswers(
+                bank.filter((q) => q.source),
+                key,
+            )
+            for (const [q, matched] of answers) {
+                if (q.answer) continue
+                if (matched.answer)
+                    Object.assign(q, {
+                        answer: matched.answer,
+                        why: q.why || matched.why,
+                        type: matched.type,
+                        opts: matched.opts,
+                    })
+                Object.assign(q.source, matched.source)
+            }
+        }
+        setPages([...pages, ...all])
+        append(bank)
     }
-    async function ai(material) {
-        const pending = list.filter((q) => !q.answer)
-        setBusy(true)
-        setMsg('正在生成…')
-        try {
-            const batch = await generate(pending, material)
-            setList(material ? [...list, ...batch] : list.map((q) => (q.answer ? q : batch.shift())))
-            setMsg('已标记 AI 内容，请逐题核对。')
-        } catch (e) {
-            setMsg(e.message)
-        } finally {
-            setBusy(false)
+    function reparse(value) {
+        const prefix = current.source.hint != null ? types[current.source.hint] + '\n' : ''
+        const result = parseQuestions(prefix + value, key, current.chapter)
+        if (!result.length) {
+            setMsg('未找到题目。')
+            return
         }
+        const first = result[0]
+        first.images = current.images
+        first.paper = current.paper
+        first.source.regions = current.source.regions
+        if (result.length === 1) {
+            if (!first.answer) first.answer = current.answer
+            if (!first.why) first.why = current.why
+        }
+        replace(1, result)
+    }
+    function matchKey() {
+        const applicable = list.filter((q) => q.source)
+        const updated = matchAnswers(applicable, key)
+        let count = 0
+        remember({ list, index: at || 0 })
+        setList(
+            list.map((q) => {
+                const item = updated.get(q)
+                if (!item || q.answer) return q
+                if (item.answer) count++
+                return {
+                    ...q,
+                    type: item.type ?? q.type,
+                    opts: item.opts ?? q.opts,
+                    answer: item.answer,
+                    why: q.why || item.why,
+                    source: { ...q.source, ...item.source },
+                }
+            }),
+        )
+        setMsg('新增匹配 ' + count + ' 题。重号和缺少依据的题目需要核对。')
+    }
+    async function recognizeSelected() {
+        const indices = visible.filter((i) => list[i].source?.raw && (mode === 2 || levels[i] !== 1))
+        const output = [...list]
+        for (let i = 0; i < indices.length; i += 10) {
+            const batch = indices.slice(i, i + 10)
+            setMsg('AI 识别 ' + (i + 1) + ' 至 ' + (i + batch.length) + ' / ' + indices.length)
+            const result = await recognizeBatch(
+                batch.map((n) => list[n]),
+                false,
+            )
+            batch.forEach((n, j) => (output[n] = result[j]))
+        }
+        remember({ list, index: at })
+        setList(output)
+        if (indices.length) focus(indices[0])
+        setMsg('AI 已整理 ' + indices.length + ' 题，请与左侧原文逐题核对。')
+    }
+    async function singleAI(raw) {
+        const q = { ...current, source: { ...current.source, raw } }
+        const result = await recognizeBatch([q], !q.paper && !q.images?.length)
+        replace(1, result)
+        setMsg('AI 识别完成，请核对答案。')
+    }
+    async function generateAI(material) {
+        const pending = list.filter((q) => !q.answer)
+        setMsg('正在生成…')
+        const batch = []
+        if (material) batch.push(...(await generate([], material)))
+        else
+            for (let i = 0; i < pending.length; i += 10) {
+                batch.push(...(await generate(pending.slice(i, i + 10), '')))
+            }
+        remember({ list, index: at || 0 })
+        setList(material ? [...list, ...batch] : list.map((q) => (q.answer ? q : batch.shift())))
+        focus(material ? list.length : 0)
+        setMsg('已标记 AI 生成内容，请逐题核对。')
     }
     function commit() {
-        const invalid = list.findIndex(
-            (q) =>
-                !q.text.trim() ||
-                !q.chapter.trim() ||
-                (q.type < 3 &&
-                    (q.opts.length < 2 ||
-                        q.opts.some((v) => !v.trim()) ||
-                        [...q.answer].some((c) => !letters.slice(0, q.opts.length).includes(c)))),
-        )
+        const invalid = levels.indexOf(3)
         if (invalid >= 0) {
-            setMsg('请检查第 ' + (invalid + 1) + ' 题的题干、章节、选项与答案。')
+            focus(invalid)
+            setMsg('请先检查第 ' + (invalid + 1) + ' 题。' + review(list[invalid])[1])
             return
         }
         const known = db.subjects.find((s) => s.name === name.trim())
         const subject = known ? known.id : Date.now()
-        if (!known) {
-            db.subjects.push({ name: name.trim(), id: subject, date: '' })
-        }
-        db.questions.push(...list.map((q, i) => ({ ...q, id: Date.now() + i, subject, folder: path })))
+        if (!known) db.subjects.push({ name: name.trim(), id: subject, date: '' })
+        const base = Date.now()
+        // 原始文件、临时页链接与编辑记录只留在预览，避免进入同步文件。
+        db.questions.push(
+            ...list.map(({ source, ...q }, i) => ({ ...q, id: base + i, subject, folder: path })),
+        )
         save()
         open('')
     }
+
+    function merge() {
+        const prev = list[at - 1]
+        replace(
+            2,
+            [
+                {
+                    ...current,
+                    text: prev.text + '\n' + current.text,
+                    images: [...(prev.images || []), ...(current.images || [])],
+                    opts: [...prev.opts, ...current.opts],
+                    answer: current.answer || prev.answer,
+                    why: prev.why + current.why,
+                    source: {
+                        ...prev.source,
+                        raw: [prev.source?.raw || prev.text, current.source?.raw || current.text].join('\n'),
+                    },
+                },
+            ],
+            at - 1,
+        )
+    }
+    function split() {
+        const [text, ...rest] = current.text.split('\n')
+        replace(1, [
+            { ...blank, chapter: current.chapter, text },
+            { ...current, text: rest.join('\n') },
+        ])
+    }
+    function chooseFiles(e, isKey) {
+        const files = Array.from(e.target.files)
+        e.target.value = ''
+        if (files.length) task(() => read(files, isKey))
+    }
+    const aiCount = visible.filter((i) => list[i].source?.raw && (mode === 2 || levels[i] !== 1)).length
     return (
-        <>
-            <p>
-                支持 PDF、DOC、DOCX、TXT、题库 JSON 和图片。无文字页自动离线识别。题号请另起一行，公式用 $
-                包围。
-            </p>
-            <label className="line">
-                <input type="checkbox" checked={scan} onChange={() => setScan(!scan)} />对 PDF 每一页使用 OCR
-            </label>
-            <input
-                list="subjects"
-                value={name}
-                placeholder="选择或输入科目"
-                onChange={(e) => setName(e.target.value)}
-            />
-            <datalist id="subjects">
-                {db.subjects.map((s) => (
-                    <option key={s.id}>{s.name}</option>
-                ))}
-            </datalist>
-            <details>
-                <summary>先载入独立答案（可选）</summary>
-                <input
-                    type="file"
-                    disabled={busy}
-                    accept=".doc,.docx,.txt,.pdf,image/*"
-                    onChange={(e) => read(e.target.files, true)}
-                />
-                <textarea value={key} placeholder="1. A  2. BC" onChange={(e) => setKey(e.target.value)} />
-            </details>
-            <div className="line wrap">
-                <label className="soft file">
-                    <FileUp />
-                    选择文件
-                    <input
-                        hidden
-                        type="file"
-                        disabled={busy}
-                        accept=".pdf,.doc,.docx,.txt,.json,image/*"
-                        multiple
-                        onChange={(e) => read(e.target.files, false)}
-                    />
-                </label>
-                <button
-                    onClick={() =>
-                        setList([
-                            ...list,
-                            { type: 0, opts: [], text: '', answer: '', why: '', chapter: '手动录入' },
-                        ])
+        <div className="intake">
+            <fieldset disabled={busy}>
+                <Glass label="识别模式" items={modes} index={mode} onPick={chooseMode} />
+                <p>
+                    {
+                        [
+                            'PDF、Word、TXT、题库 JSON 或图片。扫描页将自动使用离线 OCR。',
+                            '先在本机拆题，再选用 AI 整理待核对和异常题目。',
+                            '先预览原文，再将筛选出的试题文字交给你配置的 AI 接口。',
+                            '从 PDF 或图片按题号截取原卷。请检查裁剪边界、选项与答案，必要时重新框选。',
+                        ][mode]
                     }
-                >
-                    <Plus />
-                    手动录入
-                </button>
-            </div>
-            <details>
-                <summary>粘贴题目文本</summary>
-                <textarea value={text} onChange={(e) => setText(e.target.value)} />
-                <button
-                    className="soft"
-                    disabled={!text.trim()}
-                    onClick={() => setList([...list, ...parse(text, key, '导入练习')])}
-                >
-                    生成预览
-                </button>
-            </details>
-            <details>
-                <summary>AI 辅助出题与补全</summary>
-                <p>将向已配置的模型发送上方粘贴的资料，或缺答案的题干及选项。</p>
-                <button disabled={busy || !text.trim()} onClick={() => ai(text)}>
-                    用粘贴资料生成模拟题
-                </button>
-                <button disabled={busy || !list.some((q) => !q.answer)} onClick={() => ai('')}>
-                    批量生成缺失答案和解析
-                </button>
-            </details>
-            <p className="no">{msg}</p>
-            {list.length > 0 && (
+                </p>
                 <div className="line wrap">
-                    <select
-                        value=""
-                        onChange={(e) =>
-                            setList(
-                                list.map((q) => ({
-                                    ...q,
-                                    type: +e.target.value,
-                                    opts:
-                                        +e.target.value === 2
-                                            ? ['正确', '错误']
-                                            : +e.target.value > 2
-                                              ? []
-                                              : q.opts,
-                                })),
-                            )
-                        }
-                    >
-                        <option value="" disabled>
-                            批量设置题型
-                        </option>
-                        {types.map((t, i) => (
-                            <option value={i} key={t}>
-                                {t}
-                            </option>
+                    <input
+                        className="grow"
+                        list="subjects"
+                        value={name}
+                        placeholder="选择或输入科目"
+                        onChange={(e) => setName(e.target.value)}
+                    />
+                    <datalist id="subjects">
+                        {db.subjects.map((s) => (
+                            <option key={s.id}>{s.name}</option>
                         ))}
-                    </select>
-                    <button
-                        onClick={() => {
-                            const seen = new Set(db.questions.map((q) => q.text.trim()))
-                            setList(
-                                list.filter((q) => {
-                                    if (seen.has(q.text.trim())) {
-                                        return false
-                                    }
-                                    seen.add(q.text.trim())
-                                    return true
-                                }),
-                            )
-                        }}
-                    >
-                        按题干去重
+                    </datalist>
+                    <label className="file soft">
+                        <FileUp />
+                        选择文件
+                        <input
+                            hidden
+                            type="file"
+                            accept=".pdf,.doc,.docx,.txt,.json,image/*"
+                            multiple
+                            onChange={(e) => chooseFiles(e, false)}
+                        />
+                    </label>
+                    <button onClick={() => append([{ ...blank, type: 0 }])}>
+                        <Plus />
+                        手动录入
                     </button>
                 </div>
-            )}
-            {list.map((q, i) => (
-                <div key={i}>
-                    <div className="line wrap">
-                        <b>第 {i + 1} 题</b>
-                        <button
-                            disabled={i === 0}
-                            onClick={() => {
-                                const prev = list[i - 1]
-                                const merged = {
-                                    ...q,
-                                    text: prev.text + '\n' + q.text,
-                                    images: [...(prev.images || []), ...(q.images || [])],
-                                    opts: [...prev.opts, ...q.opts],
-                                    answer: q.answer || prev.answer,
-                                    why: prev.why + q.why,
-                                }
-                                setList([...list.slice(0, i - 1), merged, ...list.slice(i + 1)])
-                            }}
-                        >
-                            合并到上题
-                        </button>
-                        <button
-                            disabled={!q.text.includes('\n')}
-                            onClick={() => {
-                                const [text, ...rest] = q.text.split('\n')
-                                setList([
-                                    ...list.slice(0, i),
-                                    { ...q, text, answer: '', why: '', opts: [], type: 4 },
-                                    { ...q, text: rest.join('\n') },
-                                    ...list.slice(i + 1),
-                                ])
-                            }}
-                        >
-                            从首个换行拆分
+                <div className="line wrap">
+                    <select aria-label="页面分栏" value={layout} onChange={(e) => setLayout(+e.target.value)}>
+                        <option value="0">自动分栏</option>
+                        <option value="1">单栏</option>
+                        <option value="2">双栏 · 先左后右</option>
+                    </select>
+                    <label className="line">
+                        <input type="checkbox" checked={scan} onChange={() => setScan(!scan)} />对 PDF
+                        每一页使用 OCR
+                    </label>
+                </div>
+                <details>
+                    <summary>独立答案与题号匹配</summary>
+                    <input
+                        type="file"
+                        accept=".doc,.docx,.txt,.pdf,image/*"
+                        onChange={(e) => chooseFiles(e, true)}
+                    />
+                    <textarea
+                        value={key}
+                        placeholder="1. A  2. BC"
+                        onChange={(e) => setKey(e.target.value)}
+                    />
+                    <button className="soft" disabled={!key.trim() || !list.length} onClick={matchKey}>
+                        匹配当前缺答题
+                    </button>
+                </details>
+                <details>
+                    <summary>粘贴题目文本</summary>
+                    <textarea value={text} onChange={(e) => setText(e.target.value)} />
+                    <button
+                        className="soft"
+                        disabled={!text.trim()}
+                        onClick={() => append(parseQuestions(text, key))}
+                    >
+                        生成预览
+                    </button>
+                </details>
+                <details>
+                    <summary>AI 辅助出题与补全</summary>
+                    <p>
+                        使用「设置 → AI
+                        讲解」中你配置的接口。仅在点击后发送资料或缺答案的题目文字，服务商可能收费。
+                    </p>
+                    <button disabled={!text.trim()} onClick={() => task(() => generateAI(text))}>
+                        用粘贴资料生成模拟题
+                    </button>
+                    <button
+                        disabled={!list.some((q) => !q.answer)}
+                        onClick={() => task(() => generateAI(''))}
+                    >
+                        批量生成缺失答案和解析
+                    </button>
+                </details>
+            </fieldset>
+            <p className="no" role="status">
+                {msg}
+            </p>
+            {!!list.length && (
+                <fieldset disabled={busy}>
+                    <div className="line wrap checks" ref={checks}>
+                        {filters.map((label, i) => (
+                            <button
+                                key={label}
+                                aria-pressed={filter === i}
+                                className={filter === i ? 'soft' : ''}
+                                onClick={() => filterBy(i)}
+                            >
+                                {label} {i ? levels.filter((v) => v === i).length : list.length}
+                            </button>
+                        ))}
+                        <div className="grow" />
+                        <button className="primary" disabled={!name.trim()} onClick={commit}>
+                            确认导入 {list.length} 题
                         </button>
                     </div>
-                    <Editor
-                        key={i}
-                        q={q}
-                        pages={pages}
-                        edit={(patch) => setList(list.map((x, j) => (i === j ? { ...x, ...patch } : x)))}
-                        remove={() => setList(list.filter((_, j) => i !== j))}
-                    />
-                </div>
-            ))}
-            <button className="primary" disabled={busy || !list.length || !name.trim()} onClick={commit}>
-                确认导入 {list.length} 题
-            </button>
-        </>
+                    <div className="line wrap">
+                        <select
+                            value=""
+                            onChange={(e) => {
+                                const type = +e.target.value
+                                remember({ list, index: at || 0 })
+                                setList(
+                                    list.map((q) => ({
+                                        ...q,
+                                        type,
+                                        opts: type === 2 ? ['正确', '错误'] : type > 2 ? [] : q.opts,
+                                    })),
+                                )
+                                focus(0)
+                            }}
+                        >
+                            <option value="" disabled>
+                                批量设置题型
+                            </option>
+                            {types.map((v, i) => (
+                                <option key={v} value={i}>
+                                    {v}
+                                </option>
+                            ))}
+                        </select>
+                        <button
+                            onClick={() => {
+                                const fingerprint = (q) => JSON.stringify([q.text.trim(), q.opts, q.images])
+                                const seen = new Set(db.questions.map(fingerprint))
+                                remember({ list, index: at || 0 })
+                                setList(
+                                    list.filter((q) => {
+                                        const id = fingerprint(q)
+                                        if (seen.has(id)) return false
+                                        seen.add(id)
+                                        return true
+                                    }),
+                                )
+                                focus(0)
+                            }}
+                        >
+                            按题干去重
+                        </button>
+                        {previous && <button onClick={undo}>撤销上次批改</button>}
+                        {(mode === 1 || mode === 2) && (
+                            <button
+                                className="soft"
+                                disabled={!aiCount}
+                                onClick={() => task(recognizeSelected)}
+                            >
+                                AI 识别 {aiCount} 题
+                            </button>
+                        )}
+                    </div>
+                    {(mode === 1 || mode === 2) && (
+                        <small>
+                            点击后把上方数量的原题文字和已匹配答案发往自配接口，每批最多 10
+                            题。识别不补写答案。
+                        </small>
+                    )}
+                    {current ? (
+                        <>
+                            <div className="line wrap">
+                                <button disabled={pos <= 0} onClick={() => select(visible[pos - 1])}>
+                                    上一题
+                                </button>
+                                <select
+                                    className="grow"
+                                    aria-label="定位题目"
+                                    value={at}
+                                    onChange={(e) => select(+e.target.value)}
+                                >
+                                    {visible.map((i) => (
+                                        <option key={i} value={i}>
+                                            第 {i + 1} 题 · {types[list[i].type]} ·{' '}
+                                            {list[i].text.slice(0, 24)}
+                                        </option>
+                                    ))}
+                                </select>
+                                <button
+                                    disabled={pos >= visible.length - 1}
+                                    onClick={() => select(visible[pos + 1])}
+                                >
+                                    下一题
+                                </button>
+                            </div>
+                            <Compare
+                                key={at + '-' + current.source?.raw}
+                                q={current}
+                                pages={pages}
+                                patch={patch}
+                                remove={() => replace(1, [])}
+                                merge={at ? merge : null}
+                                split={split}
+                                rerun={reparse}
+                                ai={(raw) => task(() => singleAI(raw))}
+                                busy={busy}
+                            />
+                        </>
+                    ) : (
+                        <p>此分类暂无题目。</p>
+                    )}
+                </fieldset>
+            )}
+            {!list.length && previous && <button onClick={undo}>撤销删除</button>}
+        </div>
     )
 }
