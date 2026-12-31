@@ -178,8 +178,29 @@ export async function githubLogin(client, notify, signal) {
     signal.throwIfAborted()
     notify(device.user_code)
     while (Date.now() < expires) {
-        await new Promise((resolve) => setTimeout(resolve, interval))
+        const nextPoll = Date.now() + interval
+        await new Promise((resolve) => {
+            let timer
+            function wake() {
+                clearTimeout(timer)
+                if (!signal.aborted && Date.now() < nextPoll) {
+                    timer = setTimeout(wake, nextPoll - Date.now())
+                    return
+                }
+                document.removeEventListener('visibilitychange', wake)
+                window.removeEventListener('focus', wake)
+                window.removeEventListener('studyflow:github-check', wake)
+                signal.removeEventListener('abort', wake)
+                resolve()
+            }
+            document.addEventListener('visibilitychange', wake)
+            window.addEventListener('focus', wake)
+            window.addEventListener('studyflow:github-check', wake)
+            signal.addEventListener('abort', wake)
+            wake()
+        })
         signal.throwIfAborted()
+        if (Date.now() >= expires) break
         const response = await github('/login/oauth/access_token', {
             client_id: client,
             grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
@@ -189,9 +210,11 @@ export async function githubLogin(client, notify, signal) {
             continue
         }
         if (response.error === 'slow_down') {
-            interval += 5000
+            interval = Math.max(interval + 5000, (response.interval || 0) * 1000)
             continue
         }
+        if (response.error === 'access_denied') throw Error('GitHub 授权已被拒绝，请重新发起并点击确认授权。')
+        if (response.error === 'expired_token') break
         if (!response.access_token) {
             throw Error('授权已取消或失效，请重新登录。')
         }

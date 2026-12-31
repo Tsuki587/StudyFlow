@@ -79,6 +79,12 @@ public class Main extends Activity {
         view.loadUrl(HOME);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (view != null) view.evaluateJavascript(
+            "window.dispatchEvent(new Event('studyflow:github-check'))", null);
+    }
+
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == OPEN) {

@@ -130,6 +130,7 @@ export function Editor({ profile, edit, open }) {
 }
 
 function DeviceCode({ code, open }) {
+    const [checking, setChecking] = useState(false)
     const [copied, setCopied] = useState(false)
     useEffect(() => {
         navigator.clipboard
@@ -163,7 +164,12 @@ function DeviceCode({ code, open }) {
                     打开 GitHub 授权页
                 </button>
             </div>
-            <p>github.com/login/device · 等待授权中</p>
+            <p>输入设备码后，还需在 GitHub 点击「Authorize」。返回后 App 会自动检查。</p>
+            <button className="soft" aria-pressed={checking} onClick={() => {
+                setChecking(true)
+                window.dispatchEvent(new Event('studyflow:github-check'))
+            }}>已授权，检查结果</button>
+            {checking && <p role="status">正在等待 GitHub 返回授权结果。</p>}
             <button onClick={() => open('')}>取消</button>
         </div>
     )
@@ -186,6 +192,7 @@ export function BindGithub({ identity, open }) {
             const gh = await githubLogin(clientId, show, controller.current.signal)
             if (controller.current.signal.aborted) return
             await bindGithub(identity, gh)
+            open('')
         } catch (e) {
             show('')
             report(e.message)

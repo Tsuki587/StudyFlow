@@ -31,8 +31,16 @@ export async function request(url, method, auth, body, tag) {
     }
     if (globalThis.StudyDevice) {
         return new Promise((resolve) => {
-            pending.set(++sequence, resolve)
-            globalThis.StudyDevice.request(sequence, dest.href, method, auth, body, tag)
+            const id = ++sequence
+            const timer = setTimeout(() => {
+                pending.delete(id)
+                resolve({ status: 0 })
+            }, 110000)
+            pending.set(id, (result) => {
+                clearTimeout(timer)
+                resolve(result)
+            })
+            globalThis.StudyDevice.request(id, dest.href, method, auth, body, tag)
         })
     }
     const headers = auth ? { Authorization: auth } : {}

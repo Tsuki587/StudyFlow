@@ -117,7 +117,7 @@ try{
             if(url==='https://github.com/login/device/code'&&new URLSearchParams(body).get('client_id')&&method==='POST'&&!auth){
                 reply={device_code:'mock',user_code:'TEST-ONLY',expires_in:600,interval:.1}
             }else if(url==='https://github.com/login/oauth/access_token'&&new URLSearchParams(body).get('device_code')==='mock'&&!auth){
-                reply={access_token:'mock-test'}
+                reply=window.mockAuthorized?{access_token:'mock-test'}:{error:'authorization_pending'}
             }else if(url==='https://api.github.com/user'&&auth==='Bearer mock-test'&&method==='GET'){
                 reply={id:238653660,login:'Tsuki587'}
             }else{throw Error('Unexpected request')}
@@ -129,7 +129,12 @@ try{
     await nav('登录邮箱账号')
     await click('个人中心')
     await click('绑定 GitHub')
-    await nav('前往授权并绑定 GitHub')
+    await click('前往授权并绑定 GitHub')
+    await shows('TEST-ONLY')
+    await page.waitForTimeout(260)
+    await page.evaluate(() => { window.mockAuthorized = true })
+    await click('已授权，检查结果')
+    await page.locator('dialog').waitFor({state:'detached'})
     await click('个人中心')
     await shows('本机用户')
     await shows('@Tsuki587')
@@ -150,7 +155,13 @@ try{
     await nav('退出登录')
     await click('个人中心')
     await click('登录 / 注册')
-    await nav('使用 GitHub 登录')
+    await click('使用 GitHub 登录')
+    await shows('TEST-ONLY')
+    await page.evaluate(() => {
+        window.mockAuthorized = true
+        window.dispatchEvent(new Event('studyflow:github-check'))
+    })
+    await page.locator('dialog').waitFor({state:'detached'})
     await click('个人中心')
     await shows('永久会员')
     await shot('owner-test')
