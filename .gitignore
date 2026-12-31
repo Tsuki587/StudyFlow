@@ -4,3 +4,5 @@ preview/
 .toolchain/
 .signing/
 android/out/
+.env
+.env.*

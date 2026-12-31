@@ -48,8 +48,11 @@ async function device() {
     await p.goto(url)
     await button(p, '设置')
     await button(p, '个人空间')
+    await button(p, 'AI 讲解')
     await p.getByLabel('完整接口地址').fill('https://model.invalid/test')
     await p.getByLabel('模型名称').fill('test')
+    await button(p, '保存服务设置')
+    await button(p, '多设备同步')
     await p.getByLabel('文件地址').fill('https://dav.invalid/test')
     await button(p, '保存服务设置')
     return p
@@ -69,6 +72,7 @@ async function add(p, name) {
     await button(p, '设置')
 }
 async function sync(p) {
+    await button(p, '多设备同步')
     await button(p, '立即同步')
     await p.getByText(/同步完成 · /).waitFor()
     console.log(
@@ -125,11 +129,13 @@ await b.screenshot({ path: 'preview/restored.png' })
 console.log('跨设备恢复进行中练习和多页草稿成功')
 await button(b, '保存并退出')
 await button(b, '设置')
+await button(a, '学习与备份')
 await a.getByLabel('每日目标').fill('23')
 await b.getByLabel('每日目标').fill('41')
 await sync(a)
 b.once('dialog', (d) => d.accept('云端'))
 await sync(b)
+await button(b, '学习与备份')
 await b.locator('input[type=number]').evaluate((e) => e.value)
 console.log('冲突处理完成，云端目标', JSON.parse(remote).db.goal)
 await browser.close()

@@ -22,6 +22,17 @@ const worker = [
     await readFile('node_modules/tesseract.js/dist/worker.min.js', 'utf8'),
 ].join('\n')
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
+const mailService = (process.env.STUDYFLOW_MAIL_URL || '').replace(/\/+$/, '')
+if (mailService && new URL(mailService).protocol !== 'https:') throw Error('邮件服务需要使用 HTTPS')
+const sponsorFile = process.env.STUDYFLOW_SPONSOR_IMAGE
+const sponsorImage = sponsorFile
+    ? 'data:image/' +
+      (sponsorFile.toLowerCase().endsWith('.png') ? 'png' : 'jpeg') +
+      ';base64,' +
+      (await readFile(sponsorFile)).toString('base64')
+    : ''
+const sponsorUrl = process.env.STUDYFLOW_SPONSOR_URL || ''
+if (sponsorUrl && new URL(sponsorUrl).protocol !== 'https:') throw Error('赞赏链接需要使用 HTTPS')
 const result = await build({
     entryPoints: ['app.jsx'],
     bundle: true,
@@ -30,6 +41,9 @@ const result = await build({
     jsx: 'automatic',
     outfile: 'study.js',
     define: {
+        MAIL_SERVICE: JSON.stringify(mailService),
+        SPONSOR_IMAGE: JSON.stringify(sponsorImage),
+        SPONSOR_URL: JSON.stringify(sponsorUrl),
         APP_VERSION: JSON.stringify(pkg.version),
         GITHUB_CLIENT_ID: JSON.stringify(process.env.STUDYFLOW_GITHUB_CLIENT_ID || 'Ov23liOIqqco0Wcrrpqe'),
         CMAPS: JSON.stringify(maps),
@@ -58,7 +72,7 @@ notices.push(await readFile('node_modules/tesseract.js/LICENSE.md', 'utf8'))
 notices.push('idb-keyval and Tesseract traineddata (chi_sim, eng) — Apache-2.0')
 await mkdir('dist', { recursive: true })
 await writeFile(
-    'dist/StudyFlow.html',
+    process.env.STUDYFLOW_OUTPUT || 'dist/StudyFlow.html',
     `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StudyFlow · 学习空间</title><style>${css.text}</style></head>

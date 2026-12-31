@@ -1,0 +1,137 @@
+aside .sideBtn.soft,
+aside .sideBtn.soft:enabled:hover {
+    color: var(--blue);
+    background: var(--soft);
+}
+/* 分类和面板共用页面滚动区域，横屏时保持分类入口可见。 */
+.settingsLayout {
+    display: grid;
+    grid-template-columns: clamp(175px, 17vw, 225px) minmax(0, 1fr);
+    gap: var(--gap);
+    align-items: start;
+    max-width: 1160px;
+}
+.settingsNav {
+    position: sticky;
+    top: 12px;
+    z-index: 1;
+    padding: 12px;
+}
+.settingsNav .vertical .track > * {
+    padding: 0 14px;
+    gap: 12px;
+    font-size: 15px;
+}
+.settingsNav .vertical .track > :last-child svg {
+    color: #df547c;
+}
+.settingsContent {
+    min-width: 0;
+}
+.settingsContent .panel {
+    gap: 16px;
+}
+.settingsContent .panel h2 {
+    margin-bottom: 2px;
+}
+.settingsContent input[type='number'] {
+    width: 96px;
+}
+.settingsContent input[type='range'] {
+    flex: 1;
+    padding: 0;
+    max-width: 400px;
+}
+.settingsContent .line {
+    flex-wrap: wrap;
+}
+.settingsContent [role='status'] {
+    overflow-wrap: anywhere;
+}
+.feedbackBody {
+    min-height: 145px;
+    resize: vertical;
+}
+.feedbackLabel {
+    display: grid;
+    gap: 8px;
+}
+.feedbackLabel small {
+    font-weight: 400;
+}
+.supportCard {
+    align-items: center;
+    text-align: center;
+    padding: 38px var(--pad);
+}
+.supportCard .love {
+    border-radius: 50%;
+    background: #fde7ed;
+    color: #db416c;
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
+}
+.supportCard img {
+    display: block;
+    max-width: min(100%, 310px);
+    max-height: 44vh;
+    object-fit: contain;
+    border-radius: 16px;
+}
+.supportCard .line {
+    justify-content: center;
+}
+.settingsContent .contact {
+    font-size: 14px;
+    user-select: all;
+    overflow-wrap: anywhere;
+}
+.loginForm .otp {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+}
+.loginForm .otp input {
+    letter-spacing: 0.16em;
+}
+.loginForm .otp input::placeholder {
+    letter-spacing: normal;
+}
+@media (max-width: 780px) {
+    .settingsLayout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .settingsNav {
+        position: static;
+        padding: 8px;
+    }
+    .settingsNav .vertical .track {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 4px;
+    }
+    .settingsNav .vertical .track > * {
+        padding: 0 8px;
+        gap: 6px;
+        min-height: 42px;
+        font-size: 14px;
+    }
+    .settingsNav .lens {
+        display: none;
+    }
+    .settingsNav button[aria-pressed='true'] {
+        color: var(--blue);
+        background: var(--soft);
+    }
+}
+@media (max-width: 560px) {
+    .settingsContent .track > * {
+        padding: 0 2px;
+        font-size: 12px;
+    }
+    .settingsContent .panel {
+        padding: 14px;
+    }
+}

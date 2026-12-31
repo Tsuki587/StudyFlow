@@ -18,7 +18,17 @@ import {
     Unlink,
     Copy,
 } from 'lucide-react'
-import { register, authenticate, enter, signOut, githubLogin, bindGithub, unbindGithub, clientId } from './accounts'
+import {
+    register,
+    sendCode,
+    authenticate,
+    enter,
+    signOut,
+    githubLogin,
+    bindGithub,
+    unbindGithub,
+    clientId,
+} from './accounts'
 import { features } from './membership'
 import { percent, day } from './model'
 import { Glass } from './Glass'
@@ -165,10 +175,16 @@ function DeviceCode({ code, open }) {
                 </button>
             </div>
             <p>输入设备码后，还需在 GitHub 点击「Authorize」。返回后 App 会自动检查。</p>
-            <button className="soft" aria-pressed={checking} onClick={() => {
-                setChecking(true)
-                window.dispatchEvent(new Event('studyflow:github-check'))
-            }}>已授权，检查结果</button>
+            <button
+                className="soft"
+                aria-pressed={checking}
+                onClick={() => {
+                    setChecking(true)
+                    window.dispatchEvent(new Event('studyflow:github-check'))
+                }}
+            >
+                已授权，检查结果
+            </button>
             {checking && <p role="status">正在等待 GitHub 返回授权结果。</p>}
             <button onClick={() => open('')}>取消</button>
         </div>
@@ -203,8 +219,8 @@ export function BindGithub({ identity, open }) {
     return (
         <div className="stack">
             <p>
-                将当前邮箱账号 <strong>{identity?.address}</strong> 与你的 GitHub
-                账号绑定。授权时仅读取 GitHub 公开身份，不保存密码或访问令牌，原有题库与学习记录会完整保留。
+                将当前邮箱账号 <strong>{identity?.address}</strong> 与你的 GitHub 账号绑定。授权时仅读取
+                GitHub 公开身份，不保存密码或访问令牌，原有题库与学习记录会完整保留。
             </p>
             {error && <p role="alert">{error}</p>}
             <button disabled={busy} className="github" onClick={startBind}>
@@ -217,6 +233,27 @@ export function BindGithub({ identity, open }) {
 
 export function Login({ identity, open }) {
     const [mode, change] = useState(0)
+    const [address, sent] = useState('')
+    const [seconds, count] = useState(0)
+    useEffect(() => {
+        if (!seconds) return
+        const timer = setTimeout(() => count(seconds - 1), 1000)
+        return () => clearTimeout(timer)
+    }, [seconds])
+    const [email, typeEmail] = useState('')
+    const [sending, setSending] = useState(false)
+    async function send() {
+        report('')
+        setSending(true)
+        try {
+            sent(await sendCode(email))
+            count(60)
+        } catch (e) {
+            report(e.message)
+        } finally {
+            setSending(false)
+        }
+    }
     const [error, report] = useState('')
     const [busy, wait] = useState(false)
     const [code, show] = useState('')
@@ -248,7 +285,7 @@ export function Login({ identity, open }) {
             identity
                 ? authenticate(identity.address, password, form.get('new'))
                 : mode
-                  ? register(email, password)
+                  ? register(email, password, form.get('otp'))
                   : authenticate(email, password),
         )
     }
@@ -283,6 +320,12 @@ export function Login({ identity, open }) {
                         required
                         type="email"
                         autoComplete="username"
+                        value={email}
+                        disabled={busy || sending}
+                        onChange={(e) => {
+                            typeEmail(e.target.value)
+                            report('')
+                        }}
                         placeholder="请输入邮箱"
                     />
                 )}
@@ -304,11 +347,55 @@ export function Login({ identity, open }) {
                         placeholder="新密码（至少 8 位）"
                     />
                 )}
-                {!identity && !!mode && (
-                    <small>邮箱账号保存在当前设备，注册登录后可在个人中心绑定 GitHub。请定期备份题库。</small>
+                {!!mode && (
+                    <>
+                        <div className="otp">
+                            <input
+                                key={email}
+                                name="otp"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                aria-label="邮箱验证码"
+                                placeholder="6 位验证码"
+                                required
+                                pattern="[0-9]{6}"
+                                maxLength={6}
+                            />
+                            <button
+                                type="button"
+                                className="soft"
+                                disabled={
+                                    !MAIL_SERVICE ||
+                                    sending ||
+                                    busy ||
+                                    !email.trim() ||
+                                    (seconds > 0 && address === email.trim().toLowerCase())
+                                }
+                                onClick={send}
+                            >
+                                {sending
+                                    ? '发送中…'
+                                    : address && address === email.trim().toLowerCase()
+                                      ? seconds
+                                          ? seconds + ' 秒后重发'
+                                          : '重新发送'
+                                      : '获取验证码'}
+                            </button>
+                        </div>
+                        {address && address === email.trim().toLowerCase() && (
+                            <small role="status">验证码已发往 {address}，请查看收件箱和垃圾邮件。</small>
+                        )}
+                        {MAIL_SERVICE ? (
+                            <small>验证码 10 分钟内有效。密码和学习记录保存在本机。</small>
+                        ) : (
+                            <p role="status">
+                                邮箱验证服务尚未开通。已有账号可以登录，新用户可使用 GitHub 或游客空间。
+                            </p>
+                        )}
+                    </>
                 )}
                 {error && <p role="alert">{error}</p>}
-                <button disabled={busy} className="primary">
+                <button disabled={busy || sending || (!!mode && !MAIL_SERVICE)} className="primary">
                     {busy ? '请稍候…' : identity ? '保存新密码' : mode ? '注册邮箱账号' : '登录邮箱账号'}
                 </button>
             </form>
@@ -397,9 +484,7 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                         {identity?.login
                             ? 'GitHub · @' + identity.login
                             : identity?.address
-                              ? '邮箱账号 · ' +
-                                identity.address +
-                                (identity.github ? ' · 已绑定 GitHub' : '')
+                              ? '邮箱账号 · ' + identity.address + (identity.github ? ' · 已绑定 GitHub' : '')
                               : '游客 · 仅保存在本机'}
                     </p>
                     {profile.bio && <p>{profile.bio}</p>}
@@ -512,7 +597,9 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                         {identity?.provider === 'local' && identity.github && (
                             <button
                                 onClick={() => {
-                                    if (confirm('确定解除与 GitHub @' + identity.github.login + ' 的绑定吗？')) {
+                                    if (
+                                        confirm('确定解除与 GitHub @' + identity.github.login + ' 的绑定吗？')
+                                    ) {
                                         unbindGithub(identity).catch((e) => alert(e.message))
                                     }
                                 }}

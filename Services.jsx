@@ -49,9 +49,16 @@ export function useSync(db, space, active, restore, scope) {
     }, [])
     return { syncNow: () => run(true), status }
 }
-export function Services({ space, syncNow, status }) {
+export function Services({ space, syncNow, status, ai }) {
     const [form, set] = useState(config)
     const [message, notify] = useState('')
+    const fields = ai ? ['endpoint', 'model', 'token'] : ['dav', 'user', 'password', 'auto']
+    function saveFields(source) {
+        const next = config()
+        for (const key of fields) next[key] = source[key]
+        sessionStorage.setItem('study.services', JSON.stringify(next))
+    }
+    useEffect(() => notify(''), [ai])
     function field(k, label, placeholder) {
         return (
             <label className="field">
@@ -69,11 +76,11 @@ export function Services({ space, syncNow, status }) {
         )
     }
     function apply(now) {
-        if ([form.endpoint, form.dav].some((x) => x && !/^https:\/\/[^/]+\/.+/.test(x))) {
+        if ([ai ? form.endpoint : form.dav].some((x) => x && !/^https:\/\/[^/]+\/.+/.test(x))) {
             notify('请填写完整的 HTTPS 地址。')
             return
         }
-        sessionStorage.setItem('study.services', JSON.stringify(form))
+        saveFields(form)
         notify('服务设置已保存到本次会话。')
         if (now) {
             syncNow()
@@ -81,37 +88,55 @@ export function Services({ space, syncNow, status }) {
     }
     return (
         <section className="panel stack">
-            <h2>AI 讲解</h2>
-            <p>使用兼容 Chat Completions 的服务。只在点击发送或生成时提交相关文字，可能产生服务费用。</p>
-            {field('endpoint', '完整接口地址', 'https://你的服务/v1/chat/completions')}
-            {field('model', '模型名称', '由服务商提供')}
-            {field('token', 'API 密钥', '本次会话有效')}
-            <h2>多设备同步</h2>
-            <p>
-                各设备填写同一 WebDAV 文件地址。仅同步个人空间，包含题目、笔迹和记录。请使用自己的私有目录。
-            </p>
-            {field('dav', '文件地址', 'https://你的服务/目录/StudyFlow.json')}
-            {field('user', '用户名', 'WebDAV 账号')}
-            {field('password', '应用密码', 'WebDAV 专用密码')}
-            <label className="line">
-                <input
-                    type="checkbox"
-                    checked={form.auto}
-                    onChange={() => set({ ...form, auto: !form.auto })}
-                />
-                启用前台自动同步（每分钟，练习时暂停）
-            </label>
+            {ai ? (
+                <>
+                    <h2>AI 讲解</h2>
+                    <p>
+                        使用兼容 Chat Completions 的服务。只在点击发送或生成时提交相关文字，可能产生服务费用。
+                    </p>
+                    {field('endpoint', '完整接口地址', 'https://你的服务/v1/chat/completions')}
+                    {field('model', '模型名称', '由服务商提供')}
+                    {field('token', 'API 密钥', '本次会话有效')}
+                </>
+            ) : (
+                <>
+                    <h2>多设备同步</h2>
+                    <p>
+                        各设备填写同一 WebDAV
+                        文件地址。仅同步个人空间，包含题目、笔迹和记录。请使用自己的私有目录。
+                    </p>
+                    {field('dav', '文件地址', 'https://你的服务/目录/StudyFlow.json')}
+                    {field('user', '用户名', 'WebDAV 账号')}
+                    {field('password', '应用密码', 'WebDAV 专用密码')}
+                    <label className="line">
+                        <input
+                            type="checkbox"
+                            checked={form.auto}
+                            onChange={() => set({ ...form, auto: !form.auto })}
+                        />
+                        启用前台自动同步（每分钟，练习时暂停）
+                    </label>
+                </>
+            )}
             <div className="line wrap">
                 <button className="primary" onClick={() => apply(false)}>
                     保存服务设置
                 </button>
-                <button className="soft" disabled={space !== 'user' || !form.dav} onClick={() => apply(true)}>
-                    立即同步
-                </button>
+                {!ai && (
+                    <button
+                        className="soft"
+                        disabled={space !== 'user' || !form.dav}
+                        onClick={() => apply(true)}
+                    >
+                        立即同步
+                    </button>
+                )}
                 <button
                     onClick={() => {
-                        sessionStorage.removeItem('study.services')
-                        set(config())
+                        const next = { ...form }
+                        for (const key of fields) next[key] = key === 'auto' ? false : ''
+                        saveFields(next)
+                        set(next)
                         notify('已清除服务设置')
                     }}
                 >
@@ -119,7 +144,7 @@ export function Services({ space, syncNow, status }) {
                 </button>
             </div>
             <p>
-                {message} {space === 'user' ? status : '切换到个人空间后可同步。'}
+                {message} {!ai && (space === 'user' ? status : '切换到个人空间后可同步。')}
             </p>
         </section>
     )

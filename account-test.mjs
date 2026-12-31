@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright-core'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -48,7 +49,40 @@ const local=async(password,register=false)=>{
 }
 await mkdir('preview',{recursive:true})
 try{
-    await page.goto(pathToFileURL(resolve('dist/StudyFlow.html')).href)
+    // 用独立测试构建模拟邮件服务，不覆盖交付包，不发送真实邮件。
+    const file = resolve('preview/mail-test.html')
+    execFileSync(process.execPath,['build.mjs'],{env:{
+        ...process.env, STUDYFLOW_OUTPUT:file, STUDYFLOW_MAIL_URL:'https://mail.invalid'
+    }})
+    let issued = false
+    await page.route('https://mail.invalid/**',route=>{
+        const req=route.request()
+        const data=req.postDataJSON()
+        assert.equal('password' in data,false)
+        if(req.url().endsWith('/feedback')){
+            assert.equal(data.type,'使用建议')
+            assert.equal(data.body,'横屏调整建议')
+            return route.fulfill({json:{ok:true}})
+        }
+        assert.equal(data.email,'tsuki587@example.org')
+        if(req.url().endsWith('/code')){
+            issued=true
+            return route.fulfill({json:{ok:true}})
+        }
+        const ok=issued && data.code==='067890'
+        if(ok)issued=false
+        return route.fulfill({status:ok?200:400,json:{ok}})
+    })
+    await page.goto(pathToFileURL(file).href)
+    await click('设置')
+    await click('问题反馈')
+    await click('使用建议')
+    await page.locator('.feedbackBody').fill('横屏调整建议')
+    await click('赞赏作者')
+    await page.locator('.supportCard').waitFor()
+    await click('问题反馈')
+    await click('发送反馈')
+    await page.getByText(/邮件服务已接受反馈/).waitFor()
     await click('个人中心')
     await shot('profile')
     await click('个性化与高级主题')
@@ -75,6 +109,12 @@ try{
     assert.equal(await label('草稿纸').inputValue(),'1')
     await page.reload()
     await local('test-pass-1',true)
+    await click('获取验证码')
+    await page.getByText(/验证码已发往/).waitFor()
+    await label('邮箱验证码').fill('111111')
+    await click('注册邮箱账号')
+    await page.getByText(/验证码错误或已过期/).waitFor()
+    await label('邮箱验证码').fill('067890')
     await shot('login')
     await nav('注册邮箱账号')
     await page.locator('.app.t0').waitFor()
@@ -107,7 +147,7 @@ try{
     await click('个人中心')
     await nav('退出登录')
     await local('test-pass-1',true)
-    await click('注册邮箱账号')
+    await click('获取验证码')
     await shows('此邮箱在本机已有账号，请直接登录。')
     await page.getByTitle('关闭',{exact:true}).click()
     // 模拟 Android 原生桥，只在测试页面内返回虚构的登录响应。

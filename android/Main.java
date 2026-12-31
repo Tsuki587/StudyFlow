@@ -291,6 +291,22 @@ public class Main extends Activity {
     }
 
     public class Device {
+        // 用系统邮件应用展示草稿，由用户检查并发送。
+        @JavascriptInterface public void compose(String subject, String body) {
+            runOnUiThread(() -> {
+                Uri mail = Uri.parse("mailto:guo.bin.ee@outlook.com?subject=" + Uri.encode(subject)
+                    + "&body=" + Uri.encode(body));
+                Intent intent = new Intent(Intent.ACTION_SENDTO, mail);
+                intent.putExtra(Intent.EXTRA_SUBJECT, subject);
+                intent.putExtra(Intent.EXTRA_TEXT, body);
+                try {
+                    startActivity(intent);
+                } catch (android.content.ActivityNotFoundException e) {
+                    Toast.makeText(Main.this, "请安装邮件应用，或手动发送至页面上的邮箱", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void github() {
             openUrl("https://github.com/login/device");
         }
