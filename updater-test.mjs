@@ -3,7 +3,10 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
-import { compareVersions, parseRelease, formatBytes } from './updater.js'
+import { compareVersions, parseRelease, formatBytes, DEFAULT_FEED, FALLBACK_FEED } from './updater.js'
+
+assert.equal(DEFAULT_FEED, 'https://gitee.com/api/v5/repos/uscguobin/study-flow/releases/latest')
+assert.equal(FALLBACK_FEED, 'https://api.github.com/repos/Tsuki587/StudyFlow/releases/latest')
 
 assert.equal(compareVersions('v0.3.0', '0.3.1'), -1)
 assert.equal(compareVersions('0.10.0', '0.2.9'), 1)
@@ -43,6 +46,36 @@ assert.equal(gh.sha256, sha)
 assert.equal(gh.size, 9123456)
 assert.equal(gh.sha256Url.endsWith('StudyFlow.apk.sha256'), true)
 
+const gitee = parseRelease(
+    {
+        tag_name: 'v0.3.2',
+        body: 'Gitee 发布说明',
+        prerelease: false,
+        assets: [
+            {
+                name: 'StudyFlow.apk',
+                browser_download_url:
+                    'https://gitee.com/uscguobin/study-flow/releases/download/v0.3.2/StudyFlow.apk',
+            },
+            {
+                name: 'StudyFlow.apk.sha256',
+                browser_download_url:
+                    'https://gitee.com/uscguobin/study-flow/releases/download/v0.3.2/StudyFlow.apk.sha256',
+            },
+            {
+                name: 'v0.3.2.zip',
+                browser_download_url: 'https://gitee.com/uscguobin/study-flow/archive/refs/tags/v0.3.2.zip',
+            },
+        ],
+    },
+    '0.3.1',
+)
+assert.equal(gitee.hasUpdate, true)
+assert.equal(gitee.version, '0.3.2')
+assert.equal(gitee.sha256, '')
+assert.equal(gitee.size, 0)
+assert.equal(gitee.sha256Url.endsWith('StudyFlow.apk.sha256'), true)
+
 const draft = parseRelease({ tag_name: 'v9.9.9', draft: true, assets: [] }, '0.3.0')
 assert.equal(draft.hasUpdate, false)
 
@@ -72,25 +105,67 @@ page.on('pageerror', (e) => {
 await mkdir('preview', { recursive: true })
 try {
     await page.addInitScript((hash) => {
+        try {
+            localStorage.setItem(
+                'studyflow.update',
+                JSON.stringify({ auto: false, feed: '', lastCheck: 0, dismissed: '' }),
+            )
+        } catch {
+            // 文件页禁用存储时仍继续验证手动检查更新。
+        }
+        window.__feeds = []
+        window.__giteeDown = false
         window.__calls = []
         window.StudyDevice = {
             immersive() {},
             appVersion() {
-                return JSON.stringify({ versionName: '0.3.2', versionCode: 5 })
+                return JSON.stringify({ versionName: '0.3.3', versionCode: 6 })
             },
             request(id, url) {
-                if (url === 'https://api.github.com/repos/Tsuki587/StudyFlow/releases/latest') {
+                if (url === 'https://gitee.com/api/v5/repos/uscguobin/study-flow/releases/latest') {
+                    window.__feeds.push('gitee')
+                    if (window.__giteeDown) {
+                        setTimeout(() => window.studyReply(id, { status: 503, text: '' }), 20)
+                        return
+                    }
                     const body = JSON.stringify({
-                        tag_name: 'v0.3.3',
-                        body: '1. 优化离线更新体验\n2. 修复侧栏显示问题',
-                        html_url: 'https://github.com/Tsuki587/StudyFlow/releases/tag/v0.3.3',
+                        tag_name: 'v0.3.4',
+                        body: '1. 优先从 Gitee 检查更新',
+                        prerelease: false,
+                        assets: [
+                            {
+                                name: 'StudyFlow.apk',
+                                browser_download_url:
+                                    'https://gitee.com/uscguobin/study-flow/releases/download/v0.3.4/StudyFlow.apk',
+                            },
+                            {
+                                name: 'StudyFlow.apk.sha256',
+                                browser_download_url:
+                                    'https://gitee.com/uscguobin/study-flow/releases/download/v0.3.4/StudyFlow.apk.sha256',
+                            },
+                            {
+                                name: 'v0.3.4.zip',
+                                browser_download_url:
+                                    'https://gitee.com/uscguobin/study-flow/archive/refs/tags/v0.3.4.zip',
+                            },
+                        ],
+                    })
+                    setTimeout(() => window.studyReply(id, { status: 200, text: body }), 20)
+                    return
+                }
+                if (url === 'https://api.github.com/repos/Tsuki587/StudyFlow/releases/latest') {
+                    window.__feeds.push('github')
+                    const body = JSON.stringify({
+                        tag_name: 'v0.3.4',
+                        body: '1. 优先从 Gitee 检查更新',
+                        html_url: 'https://github.com/Tsuki587/StudyFlow/releases/tag/v0.3.4',
                         assets: [
                             {
                                 name: 'StudyFlow.apk',
                                 size: 9000000,
                                 digest: 'sha256:' + hash,
                                 browser_download_url:
-                                    'https://github.com/Tsuki587/StudyFlow/releases/download/v0.3.3/StudyFlow.apk',
+                                    'https://github.com/Tsuki587/StudyFlow/releases/download/v0.3.4/StudyFlow.apk',
                             },
                         ],
                     })
@@ -125,10 +200,11 @@ try {
     await page.goto(pathToFileURL(resolve('dist/StudyFlow.html')).href)
     await page.getByRole('button', { name: '设置', exact: true }).click()
     await page.getByText('应用更新', { exact: true }).waitFor()
-    await page.getByText('v0.3.2 (5)', { exact: true }).waitFor()
+    await page.getByText('v0.3.3 (6)', { exact: true }).waitFor()
     await page.getByRole('button', { name: '检查更新', exact: true }).click()
     await page.getByRole('dialog').waitFor()
-    await page.getByText('v0.3.2 → v0.3.3', { exact: true }).waitFor()
+    await page.getByText('v0.3.3 → v0.3.4', { exact: true }).waitFor()
+    assert.deepEqual(await page.evaluate(() => window.__feeds), ['gitee'])
     await page.getByRole('button', { name: '下载并安装', exact: true }).click()
     await page.getByText(/50%/).waitFor()
     await page.screenshot({ path: 'preview/update.png' })
@@ -144,15 +220,31 @@ try {
     const calls = await page.evaluate(() => window.__calls)
     assert.equal(calls.length, 2)
     assert.equal(calls[0][0], 'download')
-    assert.equal(calls[0][2], sha)
+    assert.equal(
+        calls[0][1],
+        'https://gitee.com/uscguobin/study-flow/releases/download/v0.3.4/StudyFlow.apk',
+    )
+    assert.equal(calls[0][2], '')
+    assert.equal(
+        calls[0][3],
+        'https://gitee.com/uscguobin/study-flow/releases/download/v0.3.4/StudyFlow.apk.sha256',
+    )
     assert.equal(calls[1][0], 'install')
     await page.getByTitle('关闭', { exact: true }).click()
-    await page.getByRole('button', { name: '新版本 v0.3.3', exact: true }).waitFor()
+    await page.getByRole('button', { name: '新版本 v0.3.4', exact: true }).waitFor()
     await page.getByText('高级：自定义更新源').click()
     await page.getByLabel('更新地址').fill('https://empty.invalid/latest')
     await page.getByRole('button', { name: '检查更新', exact: true }).click()
     await page.getByText('暂未发布任何正式版本。', { exact: true }).waitFor()
-    console.log('版本比较、Release 解析、SHA-256 校验参数、下载进度、授权安装与空版本提示通过')
+    await page.getByLabel('更新地址').fill('')
+    await page.evaluate(() => {
+        window.__feeds = []
+        window.__giteeDown = true
+    })
+    await page.getByRole('button', { name: '检查更新', exact: true }).click()
+    await page.getByRole('dialog').waitFor()
+    assert.deepEqual(await page.evaluate(() => window.__feeds), ['gitee', 'github'])
+    console.log('Gitee 优先、GitHub 回退、Release 解析、SHA-256 校验参数、下载进度、授权安装与空版本提示通过')
 } finally {
     await browser.close()
 }

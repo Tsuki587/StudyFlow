@@ -4,6 +4,7 @@ import { request } from './network'
 import {
     CURRENT_VERSION,
     DEFAULT_FEED,
+    FALLBACK_FEED,
     formatBytes,
     loadUpdatePrefs,
     openExternal,
@@ -13,26 +14,37 @@ import {
 } from './updater'
 
 export async function checkUpdate(currentVersion = CURRENT_VERSION, customFeed = '') {
-    const feed = (customFeed || loadUpdatePrefs().feed || DEFAULT_FEED).trim()
-    const valid = safeHttps(feed)
-    if (!valid) {
-        throw Error('请填写有效的 HTTPS 更新地址。')
+    const custom = (customFeed || loadUpdatePrefs().feed || '').trim()
+    // 国内优先走 Gitee 发布源，访问失败再用 GitHub 兜底；手填更新源只使用自己填的地址。
+    const feeds = custom ? [custom] : [DEFAULT_FEED, FALLBACK_FEED]
+    let failure
+    for (const feed of feeds) {
+        const valid = safeHttps(feed)
+        if (!valid) {
+            throw Error('请填写有效的 HTTPS 更新地址。')
+        }
+        try {
+            const response = await request(valid, 'GET', '', '', '')
+            if (response.status === 404) {
+                throw Error('暂未发布任何正式版本。')
+            }
+            if (response.status !== 200) {
+                throw Error('检查更新失败，状态码 ' + response.status)
+            }
+            let data
+            try {
+                data = JSON.parse(response.text)
+            } catch {
+                throw Error('更新接口返回的数据无法解析。')
+            }
+            const info = parseRelease(data, currentVersion)
+            saveUpdatePrefs({ lastCheck: Date.now() })
+            return info
+        } catch (e) {
+            failure = e
+        }
     }
-    const response = await request(valid, 'GET', '', '', '')
-    saveUpdatePrefs({ lastCheck: Date.now() })
-    if (response.status === 404) {
-        throw Error('暂未发布任何正式版本。')
-    }
-    if (response.status !== 200) {
-        throw Error('检查更新失败，状态码 ' + response.status)
-    }
-    let data
-    try {
-        data = JSON.parse(response.text)
-    } catch {
-        throw Error('更新接口返回的数据无法解析。')
-    }
-    return parseRelease(data, currentVersion)
+    throw failure
 }
 
 export function UpdateSection({ updateInfo, setUpdateInfo, open }) {
@@ -111,7 +123,7 @@ export function UpdateSection({ updateInfo, setUpdateInfo, open }) {
                             onChange={(e) => patch({ feed: e.target.value })}
                         />
                     </label>
-                    <small>留空使用官方 GitHub Releases，也可填自定义 HTTPS update.json 镜像地址。</small>
+                    <small>留空优先使用 Gitee Releases，访问失败时回退 GitHub Releases；也可填自定义 HTTPS update.json 镜像地址。</small>
                 </div>
             </details>
         </section>

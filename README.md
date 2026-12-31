@@ -1,4 +1,4 @@
-# StudyFlow 0.3.2
+# StudyFlow 0.3.3
 
 ## 在 iQOO Pad5 上使用
 
@@ -69,11 +69,11 @@ A. 栈 B. 队列 C. 树
 
 Android 客户端支持应用内检测新版本、下载校验并唤起系统安装器覆盖升级（保留本地题库、笔迹与账号数据）。
 
-- **使用方式**：客户端启动 4 秒后默认静默检查一次（每 6 小时最多一次），也可随时在「设置 → 应用更新」手动点击「检查更新」。如国内直连 GitHub 较慢，可展开「高级：自定义更新源」填写自建 HTTPS `update.json` 地址。
+- **使用方式**：客户端启动 4 秒后默认静默检查一次（每 6 小时最多一次），也可随时在「设置 → 应用更新」手动点击「检查更新」。默认先请求 Gitee Releases，访问失败时回退 GitHub Releases；也可展开「高级：自定义更新源」填写自建 HTTPS `update.json` 地址。
 - **发布新版本**：
   1. 同步递增 `package.json` 的 `version` 与 `android/AndroidManifest.xml` 的 `versionCode`、`versionName`。
   2. 保持使用同一把 `.signing/studyflow.p12` 密钥执行 `npm run build` 与 `./android/build.ps1`，生成 `dist/StudyFlow.apk` 与 `dist/StudyFlow.apk.sha256`。
-  3. 在 GitHub 仓库创建一个 Release（tag 如 `v0.3.1`，非草稿/预发布），上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
+  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.3.3`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
 - **安全校验**：下载仅允许 HTTPS（允许最多 5 次 HTTPS 重定向，不附带授权头）；安装前校验 SHA-256、`cn.tsuki.studyflow` 包名、更高 `versionCode` 以及与当前已安装应用完全一致的签名证书。首次升级时需在系统设置中允许 StudyFlow 安装未知应用一次。
 
 ## 构建和验证

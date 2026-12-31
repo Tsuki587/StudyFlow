@@ -1,4 +1,5 @@
-export const DEFAULT_FEED = 'https://api.github.com/repos/Tsuki587/StudyFlow/releases/latest'
+export const DEFAULT_FEED = 'https://gitee.com/api/v5/repos/uscguobin/study-flow/releases/latest'
+export const FALLBACK_FEED = 'https://api.github.com/repos/Tsuki587/StudyFlow/releases/latest'
 export const CURRENT_VERSION = typeof APP_VERSION === 'string' ? APP_VERSION : '0.3.0'
 const PREF_KEY = 'studyflow.update'
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000
