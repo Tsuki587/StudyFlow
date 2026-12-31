@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict'
+import { PGlite } from '@electric-sql/pglite'
+import { once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { owner, queries, schema, day } from './db.mjs'
+import { service } from './api.mjs'
+
+// 使用真正的 PostgreSQL WASM 引擎执行建表与事务。只有外部网络服务使用模拟响应。
+const sql = new PGlite()
+await sql.exec(schema)
+const db = { q: queries(sql), init: async () => {}, tx: (fn) => sql.transaction((tx) => fn(queries(tx))) }
+const env = {
+    ADMIN_SECRET: randomUUID(),
+    GITHUB_CLIENT_ID: 'client',
+    AI_URL: 'https://example.org/chat',
+    AI_KEY: randomUUID(),
+    AI_MODEL: 'demo',
+    INPUT_PRICE: '2',
+    OUTPUT_PRICE: '4',
+    FREE_CALLS: '1',
+}
+let user
+let answer = '正确'
+let count = 0
+async function upstream(url, options) {
+    if (url.endsWith('/device/code'))
+        return Response.json({ device_code: 'internal', user_code: 'TEST', interval: 0.001, expires_in: 60 })
+    if (url.endsWith('/access_token')) return Response.json({ access_token: 'github' })
+    if (url.endsWith('/user')) return Response.json(user)
+    assert.equal(url, env.AI_URL)
+    assert.equal(options.headers.Authorization, 'Bearer ' + env.AI_KEY)
+    assert.equal(JSON.parse(options.body).model, 'demo')
+    count++
+    await sleep(40)
+    if (answer === 'fail') throw Error(env.AI_KEY)
+    return Response.json({
+        choices: [{ message: { content: answer } }],
+        usage: { prompt_tokens: 100, completion_tokens: 10 },
+    })
+}
+const server = service(db, env, upstream).listen(0, '127.0.0.1')
+await once(server, 'listening')
+const host = 'http://127.0.0.1:' + server.address().port
+async function call(path, token, data = {}, status = 200, origin = 'null') {
+    const res = await fetch(host + '/api/' + path, {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(data),
+    })
+    const text = await res.text()
+    assert.equal(res.status, status, path + ' ' + text.slice(0, 100))
+    assert(!text.includes(env.AI_KEY) && !text.includes(env.ADMIN_SECRET) && !text.includes('internal'))
+    return JSON.parse(text)
+}
+async function login(id, admin = false, status = 200) {
+    user = { id, login: id === owner ? 'Tsuki587' : 'student' + id }
+    const { handle } = await call('auth/start', '', { admin, password: env.ADMIN_SECRET })
+    await sleep(5)
+    return (await call('auth/poll', '', { handle }, status)).token
+}
+try {
+    assert.equal((await (await fetch(host + '/health')).json()).database, 'ok')
+    await call('auth/start', '', { admin: true, password: 'wrong' }, 403)
+    await login(7, true, 403)
+    const admin = await login(owner, true)
+    const member = await login(7)
+    const other = await login(8)
+    await call('admin/overview', member, {}, 403)
+    await call('admin/overview', await login(owner), {}, 403)
+    await call('admin/overview', admin, {}, 403, 'https://example.org')
+    await call('me', 'garbage', {}, 401)
+    await call('admin/route', admin, { task: 'chat', model: 'bad' }, 400)
+    await call('admin/route', admin, { task: 'chat', model: 'demo' })
+    const ai = () => ({ request: randomUUID(), messages: [{ role: 'user', content: '测试' }], task: 'chat' })
+    const me = () => call('me', member)
+    answer = 'fail'
+    await call('ai', member, ai(), 502)
+    answer = '[]'
+    await call('ai', member, { ...ai(), task: 'recognize', count: 2 }, 502)
+    assert.equal((await me()).balance, 1)
+    answer = '正确'
+    const msg = ai()
+    const first = call('ai', member, msg)
+    await sleep(15)
+    await call('ai', member, ai(), 429)
+    assert.equal((await first).content, answer)
+    await call('ai', member, msg, 409)
+    await call('ai', member, ai(), 402)
+    assert.equal(count, 3)
+    const second = await login(7)
+    assert.equal((await call('me', second)).balance, 0)
+    const batch = await call('admin/issue', admin, { plan: 'month', valid: 30, count: 4 })
+    const [code, unused, expired] = batch.codes
+    await call('redeem', member, { code })
+    await call('redeem', other, { code }, 409)
+    assert.equal((await call('me', second)).balance, 500)
+    await call('admin/void', admin, { id: 1 }, 409)
+    await call('admin/void', admin, { id: 2 })
+    await call('redeem', member, { code: unused }, 409)
+    await db.q('UPDATE codes SET deadline=0 WHERE id=3')
+    await call('redeem', other, { code: expired }, 409)
+    const race = await Promise.all(
+        [member, other].map((token) =>
+            fetch(host + '/api/redeem', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                body: JSON.stringify({ code: batch.codes[3] }),
+            }),
+        ),
+    )
+    assert.deepEqual(race.map((r) => r.status).sort(), [200, 409])
+    const old = await me()
+    await call('admin/grant', admin, { id: 7, plan: 'year' })
+    assert.equal((await me()).expiry, old.expiry + 365 * day)
+    assert.equal((await me()).balance, 500)
+    await call('admin/grant', admin, { id: 7, plan: 'extra' })
+    await call('admin/cancel', admin, { id: 7 })
+    assert.equal((await me()).balance, 500)
+    await call('admin/grant', admin, { id: 7, plan: 'permanent' })
+    assert((await me()).permanent)
+    await call('admin/grant', admin, { id: 7, plan: 'year' })
+    const annual = await me()
+    assert.equal(annual.balance, 1300)
+    assert.equal(annual.next.total, 800)
+    await call('admin/grant', admin, { id: 7, plan: 'custom', days: 0, quota: 9 })
+    await call('ai', member, ai())
+    await db.q(
+        "UPDATE calls SET state='pending',created=0 WHERE uid=7 AND state='success' AND credit IN (SELECT id FROM credits WHERE total=800)",
+    )
+    assert.equal((await me()).balance, 1309)
+    const summary = await call('admin/overview', admin)
+    assert.equal(summary.totals.redeemed, 2)
+    assert(!JSON.stringify(summary).includes(code))
+    assert(summary.stats.some((r) => r.cost > 0))
+    await call('logout', member)
+    await call('me', member, {}, 401)
+    await db.q('UPDATE sessions SET expires=0')
+    await call('me', second, {}, 401)
+    console.log('PASS PostgreSQL · GitHub 身份、后台权限、跨设备、并发兑换、续期、撤销、AI 扣次与退款')
+} finally {
+    server.close()
+    await sql.close()
+}
