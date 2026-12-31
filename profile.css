@@ -190,6 +190,20 @@ button.github:hover {
 .loginForm {
     gap: 12px;
 }
+.orDivider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.orDivider:before,
+.orDivider:after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+}
 .device {
     text-align: center;
 }
@@ -620,5 +634,33 @@ button.github:hover {
     }
     .hero .vista {
         left: 56%;
+    }
+}
+/* 竖屏分屏：题目在上、草稿在下，拖动分隔条可调节上下比例。 */
+.workspace.portrait {
+    flex-direction: column;
+}
+.workspace.portrait.reverse {
+    flex-direction: column-reverse;
+}
+.workspace.portrait .problem {
+    min-height: 0;
+    min-width: 0;
+}
+.workspace.portrait .paper {
+    min-height: 0;
+    width: 100%;
+}
+.workspace.portrait .divider {
+    width: 100%;
+    height: 22px;
+    cursor: row-resize;
+}
+@media (max-width: 720px) {
+    .awards {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .footprints {
+        grid-template-columns: repeat(2, 1fr);
     }
 }

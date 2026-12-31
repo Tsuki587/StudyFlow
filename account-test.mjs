@@ -9,6 +9,8 @@ const owner={id:'github-238653660',provider:'github',githubId:238653660}
 const guest={id:'local-1',provider:'local',login:'Tsuki587'}
 assert.equal(permissions({...guest,githubId:owner.githubId},null,false).owner,false)
 assert.equal(permissions({...owner,githubId:123,login:'Tsuki587'}).owner,false)
+assert.equal(permissions({...guest,github:{githubId:owner.githubId,login:'Tsuki587'}},null,false).owner,true)
+assert.equal(permissions({...guest,github:{githubId:123,login:'Tsuki587'}},null,false).owner,false)
 const grant={account:guest.id,features:['themes'],expires:Date.now()+100000}
 for(const key of Object.keys(features)){
     assert.equal(permissions(owner,null,false).can(key),true)
@@ -31,7 +33,7 @@ const nav=async name=>{await Promise.all([page.waitForNavigation(),click(name)])
 const local=async(password,register=false)=>{
     await click('个人中心')
     await click('登录 / 注册')
-    if(register)await click('本机注册')
+    if(register)await click('邮箱注册')
     await label('邮箱').fill('Tsuki587@example.org')
     await label('密码').fill(password)
 }
@@ -64,7 +66,8 @@ try{
     assert.equal(await label('草稿纸').inputValue(),'1')
     await page.reload()
     await local('test-pass-1',true)
-    await nav('创建本机账号')
+    await shot('login')
+    await nav('注册邮箱账号')
     await page.locator('.app.t0').waitFor()
     await click('个人中心')
     await shows('免费体验')
@@ -82,20 +85,20 @@ try{
     await nav('退出登录')
     await page.locator('.app.t9 .wallpaper').waitFor()
     await local('test-pass-1')
-    await click('登录本机账号')
+    await click('登录邮箱账号')
     await shows('本机密码错误，请重新输入。')
     await label('密码').fill('test-pass-2')
-    await nav('登录本机账号')
+    await nav('登录邮箱账号')
     await shows('本机用户')
     await click('个人中心')
     await nav('退出登录')
     await local('test-pass-1',true)
-    await click('创建本机账号')
+    await click('注册邮箱账号')
     await shows('此邮箱在本机已有账号，请直接登录。')
     await page.getByTitle('关闭',{exact:true}).click()
     // 模拟 Android 原生桥，只在测试页面内返回虚构的登录响应。
     await page.addInitScript(()=>{
-        window.StudyDevice={immersive(){},request(id,url,method,auth,body){
+        window.StudyDevice={immersive(){},github(){},request(id,url,method,auth,body){
             let reply
             if(url==='https://github.com/login/device/code'&&new URLSearchParams(body).get('client_id')&&method==='POST'&&!auth){
                 reply={device_code:'mock',user_code:'TEST-ONLY',expires_in:600,interval:.1}
@@ -108,6 +111,28 @@ try{
         }}
     })
     await page.reload()
+    await local('test-pass-2')
+    await nav('登录邮箱账号')
+    await click('个人中心')
+    await click('绑定 GitHub')
+    await nav('前往授权并绑定 GitHub')
+    await click('个人中心')
+    await shows('本机用户')
+    await shows('@Tsuki587')
+    await shows('永久会员')
+    await shot('bound')
+    await nav('退出登录')
+    await local('test-pass-2')
+    await nav('登录邮箱账号')
+    await click('个人中心')
+    await shows('@Tsuki587')
+    await shows('永久会员')
+    page.once('dialog',d=>d.accept())
+    await nav('解除绑定 GitHub')
+    await click('个人中心')
+    await shows('免费体验')
+    await btn('绑定 GitHub').waitFor()
+    await nav('退出登录')
     await click('个人中心')
     await click('登录 / 注册')
     await nav('使用 GitHub 登录')

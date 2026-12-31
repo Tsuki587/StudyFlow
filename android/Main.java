@@ -2,6 +2,7 @@ package cn.tsuki.studyflow;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -418,6 +419,15 @@ public class Main extends Activity {
             int flags = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
             runOnUiThread(() -> view.setSystemUiVisibility(on ? flags : View.SYSTEM_UI_FLAG_VISIBLE));
+        }
+
+        @JavascriptInterface public void orientation(int mode) {
+            int target = mode == 1
+                ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : mode == 2
+                    ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                    : ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
+            runOnUiThread(() -> setRequestedOrientation(target));
         }
 
         @JavascriptInterface public void printPage() {

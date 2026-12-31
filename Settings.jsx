@@ -107,9 +107,16 @@ export function Settings({
                             checked={pref.left}
                             onChange={() => setPref({ ...pref, left: !pref.left })}
                         />
-                        草稿纸放在左侧
+                        草稿纸放在左侧（竖屏在上方）
                     </label>
                 </div>
+                <b>屏幕方向</b>
+                <Glass
+                    label="屏幕方向"
+                    items={['跟随系统', '锁定横屏', '锁定竖屏']}
+                    index={pref.orientation || 0}
+                    onPick={(orientation) => setPref({ ...pref, orientation })}
+                />
                 <div className="line wrap">
                     <label className="line">
                         强调色

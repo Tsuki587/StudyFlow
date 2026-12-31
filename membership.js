@@ -13,7 +13,13 @@ export const features = {
 }
 
 export function permissions(identity, grant, preview = freePreview) {
-    const owner = identity?.provider === 'github' && identity.githubId === ownerId
+    const githubId =
+        identity?.provider === 'github'
+            ? identity.githubId
+            : identity?.provider === 'local'
+              ? identity.github?.githubId
+              : null
+    const owner = githubId === ownerId
     const subscribed = identity && grant?.account === identity.id && grant?.expires > Date.now()
     const plan = owner ? 'owner' : subscribed ? 'pro' : preview ? 'preview' : 'free'
     const enabled = new Set(owner || preview ? Object.keys(features) : subscribed ? grant.features : [])

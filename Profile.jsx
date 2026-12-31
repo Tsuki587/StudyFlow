@@ -15,8 +15,10 @@ import {
     Check,
     KeyRound,
     GraduationCap,
+    Unlink,
+    Copy,
 } from 'lucide-react'
-import { register, authenticate, enter, signOut, githubLogin, clientId } from './accounts'
+import { register, authenticate, enter, signOut, githubLogin, bindGithub, unbindGithub, clientId } from './accounts'
 import { features } from './membership'
 import { percent, day } from './model'
 import { Glass } from './Glass'
@@ -127,6 +129,85 @@ export function Editor({ profile, edit, open }) {
     )
 }
 
+function DeviceCode({ code, open }) {
+    const [copied, setCopied] = useState(false)
+    useEffect(() => {
+        navigator.clipboard
+            ?.writeText(code)
+            .then(() => setCopied(true))
+            .catch(() => {})
+    }, [code])
+    function copy() {
+        navigator.clipboard
+            ?.writeText(code)
+            .then(() => setCopied(true))
+            .catch(() => {})
+    }
+    return (
+        <div className="stack device">
+            <p>在 GitHub 输入以下一次性设备码，确认授权给 StudyFlow 后回到这里。</p>
+            <strong>{code}</strong>
+            <div className="line" style={{ justifyContent: 'center' }}>
+                <button className="soft" onClick={copy}>
+                    <Copy size={16} />
+                    {copied ? '已复制设备码' : '复制设备码'}
+                </button>
+                <button
+                    className="primary"
+                    onClick={() =>
+                        window.StudyDevice
+                            ? window.StudyDevice.github()
+                            : window.open('https://github.com/login/device', '_blank', 'noopener')
+                    }
+                >
+                    打开 GitHub 授权页
+                </button>
+            </div>
+            <p>github.com/login/device · 等待授权中</p>
+            <button onClick={() => open('')}>取消</button>
+        </div>
+    )
+}
+
+export function BindGithub({ identity, open }) {
+    const [error, report] = useState('')
+    const [busy, wait] = useState(false)
+    const [code, show] = useState('')
+    const controller = useRef(new AbortController())
+    useEffect(() => () => controller.current.abort(), [])
+    async function startBind() {
+        if (!window.StudyDevice && location.origin !== 'http://127.0.0.1:4173') {
+            report('请在 Android 安装包中绑定 GitHub，或用 npm start 启动本机网页版。')
+            return
+        }
+        report('')
+        wait(true)
+        try {
+            const gh = await githubLogin(clientId, show, controller.current.signal)
+            if (controller.current.signal.aborted) return
+            await bindGithub(identity, gh)
+        } catch (e) {
+            show('')
+            report(e.message)
+            wait(false)
+        }
+    }
+    if (code) return <DeviceCode code={code} open={open} />
+    return (
+        <div className="stack">
+            <p>
+                将当前邮箱账号 <strong>{identity?.address}</strong> 与你的 GitHub
+                账号绑定。授权时仅读取 GitHub 公开身份，不保存密码或访问令牌，原有题库与学习记录会完整保留。
+            </p>
+            {error && <p role="alert">{error}</p>}
+            <button disabled={busy} className="github" onClick={startBind}>
+                <Github />
+                {busy ? '请稍候…' : '前往授权并绑定 GitHub'}
+            </button>
+        </div>
+    )
+}
+
 export function Login({ identity, open }) {
     const [mode, change] = useState(0)
     const [error, report] = useState('')
@@ -167,50 +248,25 @@ export function Login({ identity, open }) {
     function github() {
         if (!window.StudyDevice && location.origin !== 'http://127.0.0.1:4173') {
             report(
-                '请在 Android 安装包中登录 GitHub，或用 npm start 启动本机网页版。独立 HTML 支持本机账号。',
+                '请在 Android 安装包中登录 GitHub，或用 npm start 启动本机网页版。独立 HTML 支持邮箱账号。',
             )
             return
         }
         perform(() => githubLogin(clientId, show, controller.current.signal))
     }
-    if (code)
-        return (
-            <div className="stack device">
-                <p>在 GitHub 输入以下一次性设备码，确认授权给 StudyFlow 后回到这里。</p>
-                <strong>{code}</strong>
-                <button
-                    className="primary"
-                    onClick={() =>
-                        window.StudyDevice
-                            ? window.StudyDevice.github()
-                            : window.open('https://github.com/login/device', '_blank', 'noopener')
-                    }
-                >
-                    打开 GitHub 授权页
-                </button>
-                <p>github.com/login/device · 等待授权中</p>
-                <button onClick={() => open('')}>取消登录</button>
-            </div>
-        )
+    if (code) return <DeviceCode code={code} open={open} />
     return (
         <>
             {!identity && (
-                <>
-                    <button disabled={busy} className="github" onClick={github}>
-                        <Github />
-                        使用 GitHub 登录
-                    </button>
-                    <p>授权时仅读取 GitHub 公开身份。题库和资料保留在本机，跨设备同步可在设置中单独开启。</p>
-                    <Glass
-                        label="本机账号"
-                        items={['本机登录', '本机注册']}
-                        index={mode}
-                        onPick={(i) => {
-                            change(i)
-                            report('')
-                        }}
-                    />
-                </>
+                <Glass
+                    label="邮箱账号"
+                    items={['邮箱登录', '邮箱注册']}
+                    index={mode}
+                    onPick={(i) => {
+                        change(i)
+                        report('')
+                    }}
+                />
             )}
             <form className="stack loginForm" onSubmit={submit}>
                 {!identity && (
@@ -220,7 +276,7 @@ export function Login({ identity, open }) {
                         required
                         type="email"
                         autoComplete="username"
-                        placeholder="邮箱（仅用作本机登录名）"
+                        placeholder="请输入邮箱"
                     />
                 )}
                 <input
@@ -229,7 +285,7 @@ export function Login({ identity, open }) {
                     type="password"
                     required
                     autoComplete={mode ? 'new-password' : 'current-password'}
-                    placeholder={identity ? '当前密码' : '本机密码（至少 8 位）'}
+                    placeholder={identity ? '当前密码' : '密码（至少 8 位）'}
                 />
                 {identity && (
                     <input
@@ -241,12 +297,26 @@ export function Login({ identity, open }) {
                         placeholder="新密码（至少 8 位）"
                     />
                 )}
-                {!!mode && <small>本机账号只在当前设备使用，无法通过邮箱找回密码。请定期备份题库。</small>}
+                {!identity && !!mode && (
+                    <small>邮箱账号保存在当前设备，注册登录后可在个人中心绑定 GitHub。请定期备份题库。</small>
+                )}
                 {error && <p role="alert">{error}</p>}
                 <button disabled={busy} className="primary">
-                    {busy ? '请稍候…' : identity ? '保存新密码' : mode ? '创建本机账号' : '登录本机账号'}
+                    {busy ? '请稍候…' : identity ? '保存新密码' : mode ? '注册邮箱账号' : '登录邮箱账号'}
                 </button>
             </form>
+            {!identity && (
+                <>
+                    <div className="orDivider">
+                        <span>或直接</span>
+                    </div>
+                    <button disabled={busy} className="github" onClick={github}>
+                        <Github />
+                        使用 GitHub 登录
+                    </button>
+                    <p>登录后可在个人中心绑定 GitHub，授权时仅读取公开身份。</p>
+                </>
+            )}
         </>
     )
 }
@@ -310,12 +380,19 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                                 {awards[active][1]}
                             </span>
                         )}
+                        {identity?.provider === 'local' && identity.github && (
+                            <span className="tag">
+                                <Github size={13} />@{identity.github.login}
+                            </span>
+                        )}
                     </div>
                     <p>
                         {identity?.login
                             ? 'GitHub · @' + identity.login
                             : identity?.address
-                              ? '本机账号 · ' + identity.address
+                              ? '邮箱账号 · ' +
+                                identity.address +
+                                (identity.github ? ' · 已绑定 GitHub' : '')
                               : '游客 · 仅保存在本机'}
                     </p>
                     {profile.bio && <p>{profile.bio}</p>}
@@ -324,6 +401,12 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                     <PenLine />
                     编辑资料
                 </button>
+                {identity?.provider === 'local' && !identity.github && (
+                    <button onClick={() => open('bind')} className="primary">
+                        <Github />
+                        绑定 GitHub
+                    </button>
+                )}
                 {!identity && (
                     <button onClick={() => open('login')} className="primary">
                         登录 / 注册
@@ -416,6 +499,19 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                             <button onClick={() => open('password')}>
                                 <KeyRound />
                                 更改本机密码
+                                <ChevronRight />
+                            </button>
+                        )}
+                        {identity?.provider === 'local' && identity.github && (
+                            <button
+                                onClick={() => {
+                                    if (confirm('确定解除与 GitHub @' + identity.github.login + ' 的绑定吗？')) {
+                                        unbindGithub(identity).catch((e) => alert(e.message))
+                                    }
+                                }}
+                            >
+                                <Unlink />
+                                解除绑定 GitHub
                                 <ChevronRight />
                             </button>
                         )}

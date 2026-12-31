@@ -12,6 +12,7 @@ import {
     PenLine,
     Sparkles,
     GripVertical,
+    GripHorizontal,
 } from 'lucide-react'
 import { Glass } from './Glass'
 import { Sheet, Tools } from './Ink'
@@ -70,6 +71,13 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
     const [annotate, setAnnotate] = useState(false)
     const [ratio, setRatio] = useState(50)
     const [reveal, setReveal] = useState(-1)
+    const [portrait, setPortrait] = useState(() => matchMedia('(orientation: portrait)').matches)
+    useEffect(() => {
+        const media = matchMedia('(orientation: portrait)')
+        const sync = () => setPortrait(media.matches)
+        media.addEventListener('change', sync)
+        return () => media.removeEventListener('change', sync)
+    }, [])
     const box = useRef()
     const item = run.items[run.at]
     const q = db.questions.find((x) => x.id === item.id)
@@ -149,8 +157,10 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
             return
         }
         const rect = box.current.getBoundingClientRect()
-        const x = ((e.clientX - rect.left) / rect.width) * 100
-        setRatio(Math.min(68, Math.max(32, pref.left ? 100 - x : x)))
+        const pos = portrait
+            ? ((e.clientY - rect.top) / rect.height) * 100
+            : ((e.clientX - rect.left) / rect.width) * 100
+        setRatio(Math.min(68, Math.max(32, pref.left ? 100 - pos : pos)))
     }
     const tools = (
         <Tools
@@ -215,8 +225,18 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                     <Sparkles />
                 </button>
             </header>
-            <div className={'workspace ' + (pref.left ? 'reverse' : '')} ref={box}>
-                <section className="problem" style={{ width: split ? ratio + '%' : '100%' }}>
+            <div
+                className={'workspace ' + (portrait ? 'portrait ' : '') + (pref.left ? 'reverse' : '')}
+                ref={box}
+            >
+                <section
+                    className="problem"
+                    style={
+                        portrait
+                            ? { width: '100%', height: split ? ratio + '%' : '100%' }
+                            : { width: split ? ratio + '%' : '100%' }
+                    }
+                >
                     {annotate && tools}
                     <div className="scroll">
                         <div className="question" style={{ fontSize: pref.font, lineHeight: pref.spacing }}>
@@ -328,7 +348,7 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                             onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
                             onPointerMove={move}
                         >
-                            <GripVertical />
+                            {portrait ? <GripHorizontal /> : <GripVertical />}
                         </div>
                         <section className="paper grow">
                             {tools}

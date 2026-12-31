@@ -75,7 +75,56 @@ export async function authenticate(email, password, replacement) {
     }
     const changed = replacement === undefined ? { fails: 0, until: 0 } : await verifier(replacement)
     await set(key, { ...record, ...changed })
-    return { id: record.id, provider: record.provider, address: record.address }
+    return {
+        id: record.id,
+        provider: record.provider,
+        address: record.address,
+        ...(record.github ? { github: record.github } : {}),
+    }
+}
+
+export async function bindGithub(identity, gh) {
+    if (identity?.provider !== 'local' || !identity.address) {
+        throw Error('当前账号不支持绑定 GitHub。')
+    }
+    if (gh?.provider !== 'github' || !Number.isSafeInteger(gh.githubId) || !gh.login) {
+        throw Error('无法确认 GitHub 身份。')
+    }
+    const github = { githubId: gh.githubId, login: gh.login, boundAt: Date.now() }
+    const key = localKey(identity.address)
+    await update(key, (current) => {
+        if (!current || current.id !== identity.id) {
+            throw Error('本机账号不存在，请重新登录。')
+        }
+        return { ...current, github }
+    })
+    const currentSession = await get(sessionKey)
+    if (currentSession && currentSession.id === identity.id) {
+        await set(sessionKey, { ...currentSession, github })
+    }
+    localStorage.setItem('studyflow.loginChange', crypto.randomUUID())
+    location.reload()
+}
+
+export async function unbindGithub(identity) {
+    if (identity?.provider !== 'local' || !identity.address) {
+        return
+    }
+    const key = localKey(identity.address)
+    await update(key, (current) => {
+        if (!current || current.id !== identity.id) return current
+        const next = { ...current }
+        delete next.github
+        return next
+    })
+    const currentSession = await get(sessionKey)
+    if (currentSession && currentSession.id === identity.id) {
+        const next = { ...currentSession }
+        delete next.github
+        await set(sessionKey, next)
+    }
+    localStorage.setItem('studyflow.loginChange', crypto.randomUUID())
+    location.reload()
 }
 
 // 已注册 OAuth App 使用 GitHub Device Flow，只申请公开身份，不持久化访问令牌。

@@ -76,21 +76,21 @@ try {
         window.StudyDevice = {
             immersive() {},
             appVersion() {
-                return JSON.stringify({ versionName: '0.3.0', versionCode: 3 })
+                return JSON.stringify({ versionName: '0.3.1', versionCode: 4 })
             },
             request(id, url) {
                 if (url === 'https://api.github.com/repos/Tsuki587/StudyFlow/releases/latest') {
                     const body = JSON.stringify({
-                        tag_name: 'v0.3.1',
+                        tag_name: 'v0.3.2',
                         body: '1. 优化离线更新体验\n2. 修复侧栏显示问题',
-                        html_url: 'https://github.com/Tsuki587/StudyFlow/releases/tag/v0.3.1',
+                        html_url: 'https://github.com/Tsuki587/StudyFlow/releases/tag/v0.3.2',
                         assets: [
                             {
                                 name: 'StudyFlow.apk',
                                 size: 9000000,
                                 digest: 'sha256:' + hash,
                                 browser_download_url:
-                                    'https://github.com/Tsuki587/StudyFlow/releases/download/v0.3.1/StudyFlow.apk',
+                                    'https://github.com/Tsuki587/StudyFlow/releases/download/v0.3.2/StudyFlow.apk',
                             },
                         ],
                     })
@@ -125,10 +125,10 @@ try {
     await page.goto(pathToFileURL(resolve('dist/StudyFlow.html')).href)
     await page.getByRole('button', { name: '设置', exact: true }).click()
     await page.getByText('应用更新', { exact: true }).waitFor()
-    await page.getByText('v0.3.0 (3)', { exact: true }).waitFor()
+    await page.getByText('v0.3.1 (4)', { exact: true }).waitFor()
     await page.getByRole('button', { name: '检查更新', exact: true }).click()
     await page.getByRole('dialog').waitFor()
-    await page.getByText('v0.3.0 → v0.3.1', { exact: true }).waitFor()
+    await page.getByText('v0.3.1 → v0.3.2', { exact: true }).waitFor()
     await page.getByRole('button', { name: '下载并安装', exact: true }).click()
     await page.getByText(/50%/).waitFor()
     await page.screenshot({ path: 'preview/update.png' })
@@ -147,7 +147,7 @@ try {
     assert.equal(calls[0][2], sha)
     assert.equal(calls[1][0], 'install')
     await page.getByTitle('关闭', { exact: true }).click()
-    await page.getByRole('button', { name: '新版本 v0.3.1', exact: true }).waitFor()
+    await page.getByRole('button', { name: '新版本 v0.3.2', exact: true }).waitFor()
     await page.getByText('高级：自定义更新源').click()
     await page.getByLabel('更新地址').fill('https://empty.invalid/latest')
     await page.getByRole('button', { name: '检查更新', exact: true }).click()

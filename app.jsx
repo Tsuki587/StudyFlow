@@ -34,7 +34,7 @@ import './extra.css'
 import './profile.css'
 import { loadProfile, saveProfile, session, spaceName } from './accounts'
 import { permissions } from './membership'
-import { Avatar, Profile, Login, Editor } from './Profile'
+import { Avatar, Profile, Login, BindGithub, Editor } from './Profile'
 import { Appearance, ThemePicker, Backdrop, useAppearance } from './Appearance'
 import { UpdateDialog, checkUpdate } from './Updates'
 import { loadUpdatePrefs, shouldAutoCheck } from './updater'
@@ -65,6 +65,7 @@ const heads = {
     hand: '提交试卷',
     theme: '切换主题',
     login: '登录 StudyFlow',
+    bind: '绑定 GitHub',
     password: '更改本机密码',
     editor: '编辑资料',
     update: '发现新版本',
@@ -104,11 +105,16 @@ function Side({ page, go, space, open, profile, rights }) {
                 onPick={go}
             />
             <div className="grow" />
-            <button className="sideBtn" onClick={() => open('ai')}>
+            <button className="sideBtn" aria-label="AI 助手" title="AI 助手" onClick={() => open('ai')}>
                 <Sparkles />
                 <span>AI 助手</span>
             </button>
-            <button className={'sideBtn ' + (page === 6 ? 'soft' : '')} onClick={() => go(6)}>
+            <button
+                className={'sideBtn ' + (page === 6 ? 'soft' : '')}
+                aria-label="设置"
+                title="设置"
+                onClick={() => go(6)}
+            >
                 <Settings2 />
                 <span>设置</span>
             </button>
@@ -154,6 +160,7 @@ function Popup({ name, data, api }) {
                 </div>
                 {name === 'theme' && <ThemePicker {...api} />}
                 {(name === 'login' || name === 'password') && <Login {...api} />}
+                {name === 'bind' && <BindGithub {...api} />}
                 {name === 'editor' && <Editor {...api} />}
                 {name === 'update' && <UpdateDialog {...api} data={data} />}
                 {name === 'exam' && <Exams {...api} data={data} />}
@@ -238,6 +245,9 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
     useEffect(() => {
         window.StudyDevice?.immersive(!!pref.immersive)
     }, [pref.immersive])
+    useEffect(() => {
+        window.StudyDevice?.orientation?.(pref.orientation || 0)
+    }, [pref.orientation])
     const [page, go] = useState(0)
     const [mini, collapse] = useState(false)
     const [modal, show] = useState({})
