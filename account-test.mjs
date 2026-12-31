@@ -29,7 +29,16 @@ const click=name=>btn(name).click()
 const label=name=>page.getByLabel(name,{exact:true}).first()
 const shows=text=>page.getByText(text,{exact:true}).first().waitFor()
 const shot=async name=>{await page.waitForTimeout(540);await page.screenshot({path:'preview/'+name+'.png'})}
-const nav=async name=>{await Promise.all([page.waitForNavigation(),click(name)]);await btn('个人中心').waitFor()}
+const nav=async(name,check)=>{
+    const before=await page.locator('h1').first().textContent().catch(()=>'')
+    await click(name)
+    await page.waitForFunction(prev=>{
+        const h1=document.querySelector('h1')
+        return !document.querySelector('dialog[open]') && h1 && h1.textContent!==prev
+    },before)
+    if(check)await check()
+    await btn('个人中心').waitFor()
+}
 const local=async(password,register=false)=>{
     await click('个人中心')
     await click('登录 / 注册')
@@ -84,6 +93,11 @@ try{
     await page.locator('dialog').waitFor({state:'detached'})
     await nav('退出登录')
     await page.locator('.app.t9 .wallpaper').waitFor()
+    await page.reload()
+    await page.locator('.app.t9 .wallpaper').waitFor()
+    await click('个人中心')
+    await btn('登录 / 注册').waitFor()
+    await click('学习首页')
     await local('test-pass-1')
     await click('登录邮箱账号')
     await shows('本机密码错误，请重新输入。')
@@ -122,6 +136,7 @@ try{
     await shows('永久会员')
     await shot('bound')
     await nav('退出登录')
+    await page.reload()
     await local('test-pass-2')
     await nav('登录邮箱账号')
     await click('个人中心')

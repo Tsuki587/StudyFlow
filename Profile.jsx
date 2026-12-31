@@ -516,7 +516,11 @@ export function Profile({ db, profile, identity, rights, go, open, edit, space }
                             </button>
                         )}
                         {identity && (
-                            <button onClick={signOut}>
+                            <button
+                                onClick={() => {
+                                    signOut().catch((e) => alert('退出登录失败：' + e.message))
+                                }}
+                            >
                                 <LogOut />
                                 退出登录
                                 <ChevronRight />

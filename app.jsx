@@ -32,7 +32,7 @@ import { Importer } from './Import'
 import './style.css'
 import './extra.css'
 import './profile.css'
-import { loadProfile, saveProfile, session, spaceName } from './accounts'
+import { loadProfile, saveProfile, session, spaceName, setSessionListener, refreshSession } from './accounts'
 import { permissions } from './membership'
 import { Avatar, Profile, Login, BindGithub, Editor } from './Profile'
 import { Appearance, ThemePicker, Backdrop, useAppearance } from './Appearance'
@@ -226,7 +226,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
     useEffect(() => {
         function checkExpiry() {
             if (identity && Date.now() >= identity.expires) {
-                location.reload()
+                refreshSession()
             }
         }
         const timer = setInterval(checkExpiry, 10000)
@@ -449,10 +449,18 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
         </div>
     )
 }
+const root = createRoot(document.getElementById('root'))
+let bootSerial = 0
+let listening = false
+
 async function boot() {
-    window.addEventListener('storage', (e) => {
-        if (e.key === 'studyflow.loginChange') location.reload()
-    })
+    if (!listening) {
+        listening = true
+        setSessionListener(() => boot())
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'studyflow.loginChange') boot()
+        })
+    }
     const identity = await session()
     const prefix = 'studyflow.' + (identity ? identity.id + '.' : '')
     const spaceKey = prefix + 'space'
@@ -461,8 +469,8 @@ async function boot() {
         JSON.parse(localStorage.getItem(spaceKey)) || (identity || window.StudyDevice ? 'user' : 'demo')
     const initialDb = await loadSpace(spaceName(identity, firstSpace))
     const initialProfile = await loadProfile(identity)
-    createRoot(document.getElementById('root')).render(
-        <App {...{ identity, firstSpace, spaceKey, prefKey, initialDb, initialProfile }} />,
+    root.render(
+        <App key={++bootSerial} {...{ identity, firstSpace, spaceKey, prefKey, initialDb, initialProfile }} />,
     )
 }
 boot().catch((e) => {

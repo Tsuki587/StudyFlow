@@ -1,4 +1,4 @@
-# StudyFlow 0.3.1
+# StudyFlow 0.3.2
 
 ## 在 iQOO Pad5 上使用
 

@@ -58,7 +58,9 @@ public class Main extends Activity {
                     return new WebResourceResponse("text/plain", "utf-8", null);
                 }
                 try {
-                    return new WebResourceResponse("text/html", "utf-8", getAssets().open("StudyFlow.html"));
+                    Map<String, String> headers = new HashMap<>();
+                    headers.put("Cache-Control", "no-store");
+                    return new WebResourceResponse("text/html", "utf-8", 200, "OK", headers, getAssets().open("StudyFlow.html"));
                 } catch (IOException e) {
                     throw new IllegalStateException(e);
                 }

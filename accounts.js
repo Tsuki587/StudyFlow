@@ -7,6 +7,29 @@ const profileKey = (id) => 'identity.profile.' + id
 const lifetime = 30 * 86400000 // 本机保持登录三十天，会员期限和登录期限分开。
 export const clientId = GITHUB_CLIENT_ID
 const localKey = (email) => 'identity.email.' + email.trim().toLowerCase()
+let sessionListener = null
+
+export function setSessionListener(fn) {
+    sessionListener = fn
+}
+
+function randomToken() {
+    return typeof crypto?.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : Date.now() + '-' + Math.random().toString(36).slice(2)
+}
+
+export function refreshSession() {
+    try {
+        localStorage.setItem('studyflow.loginChange', randomToken())
+    } catch {
+        // 忽略存储限制，仍继续切换当前窗口的会话状态。
+    }
+    if (sessionListener) {
+        return sessionListener()
+    }
+    location.reload()
+}
 
 // 使用 Web Crypto 的 PBKDF2 作为本机口令校验。账号记录不进入学习备份。
 async function derive(password, salt) {
@@ -102,8 +125,7 @@ export async function bindGithub(identity, gh) {
     if (currentSession && currentSession.id === identity.id) {
         await set(sessionKey, { ...currentSession, github })
     }
-    localStorage.setItem('studyflow.loginChange', crypto.randomUUID())
-    location.reload()
+    await refreshSession()
 }
 
 export async function unbindGithub(identity) {
@@ -123,8 +145,7 @@ export async function unbindGithub(identity) {
         delete next.github
         await set(sessionKey, next)
     }
-    localStorage.setItem('studyflow.loginChange', crypto.randomUUID())
-    location.reload()
+    await refreshSession()
 }
 
 // 已注册 OAuth App 使用 GitHub Device Flow，只申请公开身份，不持久化访问令牌。
@@ -221,15 +242,15 @@ export async function enter(identity) {
     }
     await set(sessionKey, { ...identity, expires: Date.now() + lifetime })
     sessionStorage.removeItem('study.services')
-    localStorage.setItem('studyflow.loginChange', crypto.randomUUID())
-    location.reload()
+    sessionStorage.setItem('study.account', identity.id)
+    await refreshSession()
 }
 
 export async function signOut() {
     await del(sessionKey)
     sessionStorage.removeItem('study.services')
-    localStorage.setItem('studyflow.loginChange', crypto.randomUUID())
-    location.reload()
+    sessionStorage.removeItem('study.account')
+    await refreshSession()
 }
 
 export async function loadProfile(identity) {
