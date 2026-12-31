@@ -59,45 +59,61 @@ aside .sideBtn.soft:enabled:hover {
 .feedbackLabel small {
     font-weight: 400;
 }
-.supportCard {
-    align-items: center;
-    text-align: center;
-    padding: 38px var(--pad);
-}
 .supportCard .love {
-    border-radius: 50%;
+    border-radius: 15px;
     background: #fde7ed;
     color: #db416c;
     display: grid;
     place-items: center;
-    width: 68px;
-    height: 68px;
+    width: 48px;
+    height: 48px;
 }
-.supportCard img {
+.supportCard p {
+    font-size: 14px;
+}
+.payCodes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+}
+.payCodes button {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px 10px;
+    gap: 12px;
+    background: var(--bg);
+    border-radius: 18px;
+}
+.payCodes img {
     display: block;
-    max-width: min(100%, 310px);
-    max-height: 44vh;
+    height: clamp(250px, 48dvh, 460px);
+    width: 100%;
     object-fit: contain;
-    border-radius: 16px;
 }
-.supportCard .line {
-    justify-content: center;
+.payCodes span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.payCodes button svg {
+    color: var(--muted);
+    width: 16px;
+}
+.expandedCode {
+    max-height: calc(85dvh - 108px);
+    max-width: 100%;
+    align-self: center;
+    object-fit: contain;
+}
+@media (max-width: 610px) {
+    .payCodes {
+        grid-template-columns: 1fr;
+    }
 }
 .settingsContent .contact {
     font-size: 14px;
     user-select: all;
     overflow-wrap: anywhere;
-}
-.loginForm .otp {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-}
-.loginForm .otp input {
-    letter-spacing: 0.16em;
-}
-.loginForm .otp input::placeholder {
-    letter-spacing: normal;
 }
 @media (max-width: 780px) {
     .settingsLayout {

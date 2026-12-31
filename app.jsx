@@ -64,6 +64,7 @@ const heads = {
     card: '答题卡',
     hand: '提交试卷',
     theme: '切换主题',
+    sponsor: '赞赏作者',
     login: '登录 StudyFlow',
     bind: '绑定 GitHub',
     password: '更改本机密码',
@@ -152,12 +153,15 @@ function Popup({ name, data, api }) {
         >
             <div className={'stack popup ' + (name === 'ai' ? 'assistant' : '')}>
                 <div className="line">
-                    <h2>{heads[name]}</h2>
+                    <h2>{name === 'sponsor' ? data.name + '赞赏码' : heads[name]}</h2>
                     <div className="grow" />
                     <button title="关闭" onClick={() => open('')}>
                         <X />
                     </button>
                 </div>
+                {name === 'sponsor' && (
+                    <img className="expandedCode" alt={data.name + '赞赏码'} src={data.image} />
+                )}
                 {name === 'theme' && <ThemePicker {...api} />}
                 {(name === 'login' || name === 'password') && <Login {...api} />}
                 {name === 'bind' && <BindGithub {...api} />}

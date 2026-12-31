@@ -285,7 +285,7 @@ export function Settings({
                 <div hidden={tab !== 2 && tab !== 3}>
                     <Services {...{ space, syncNow, status }} ai={tab === 2} />
                 </div>
-                <Support tab={tab} />
+                <Support tab={tab} open={open} />
             </div>
         </div>
     )

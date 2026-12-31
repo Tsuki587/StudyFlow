@@ -1,4 +1,4 @@
-# StudyFlow 0.4.0
+# StudyFlow 0.4.1
 
 ## 在 iQOO Pad5 上使用
 
@@ -6,11 +6,13 @@
 
 首页点「导入题库」，填写科目，点击「选择文件」。也可以先到「我的题库」新建多级文件夹，再在当前目录导入。使用「管理」修改章节、移动或导出题库。导出的题库 JSON 可从「导入题库」读入，完整备份 JSON 要从「设置 → 学习与备份 → 恢复备份」读入。
 
-## 邮箱验证、问题反馈与赞赏
+## 本机账号、问题反馈与赞赏
 
-新建邮箱账号需要联网收取并验证六位验证码。已有本机账号可以离线登录。未配置邮件服务的版本暂时关闭邮箱注册，可先用游客空间或 GitHub 登录。
+邮箱作为本机登录名，注册和登录都可以离线完成。账号和密码校验信息保存在当前设备。GitHub 授权仍需联网。
 
-「设置 → 问题反馈」会将反馈发往 guo.bin.ee@outlook.com。未配置邮件服务时，请在系统邮件应用中检查草稿并发送。「设置 → 赞赏作者」可展示收款码、打开公开赞赏链接或通过邮件联系作者。配置见[邮件服务部署说明](server/README.md)。
+在「设置 → 问题反馈」填写内容后，点击「打开邮件应用」，检查草稿并确认发送给 guo.bin.ee@outlook.com。
+
+「设置 → 赞赏作者」提供微信和支付宝赞赏码。点击图片可放大，也可以截图后通过支付应用的「扫一扫」从相册选择。
 
 ## 试用
 
@@ -79,7 +81,7 @@ Android 客户端支持应用内检测新版本、下载校验并唤起系统安
 - **发布新版本**：
   1. 同步递增 `package.json` 的 `version` 与 `android/AndroidManifest.xml` 的 `versionCode`、`versionName`。
   2. 保持使用同一把 `.signing/studyflow.p12` 密钥执行 `npm run build` 与 `./android/build.ps1`，生成 `dist/StudyFlow.apk` 与 `dist/StudyFlow.apk.sha256`。
-  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.3.3`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
+  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.4.1`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
 - **安全校验**：下载仅允许 HTTPS（允许最多 5 次 HTTPS 重定向，不附带授权头）；安装前校验 SHA-256、`cn.tsuki.studyflow` 包名、更高 `versionCode` 以及与当前已安装应用完全一致的签名证书。首次升级时需在系统设置中允许 StudyFlow 安装未知应用一次。
 
 ## 构建和验证

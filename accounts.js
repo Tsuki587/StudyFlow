@@ -1,6 +1,5 @@
 import { get, set, del, update } from 'idb-keyval'
 import { request } from './network'
-import { mail } from './mail'
 import { loadSpace, store } from './store'
 
 const sessionKey = 'identity.session'
@@ -54,28 +53,13 @@ async function verifier(password) {
 }
 
 // 登录名与会员身份分开存放。即使本地昵称与站主相同也只有体验权限。
-async function registrationAddress(email) {
+export async function register(email, password) {
     const address = email.trim().toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
         throw Error('请输入完整邮箱。')
     }
-    if (await get(localKey(address))) throw Error('此邮箱在本机已有账号，请直接登录。')
-    return address
-}
-
-export async function sendCode(email) {
-    const address = await registrationAddress(email)
-    await mail('code', { email: address })
-    return address
-}
-
-export async function register(email, password, code) {
-    const address = await registrationAddress(email)
-    const credentials = await verifier(password)
-    await mail('verify', { email: address, code })
     const record = {
-        ...credentials,
-        verifiedAt: Date.now(),
+        ...(await verifier(password)),
         id: 'local-' + crypto.randomUUID(),
         provider: 'local',
         address,

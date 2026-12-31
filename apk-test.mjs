@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { unzipSync, zipSync, strToU8 } from 'fflate'
 import { readFile } from 'node:fs/promises'
@@ -16,6 +17,9 @@ p.on('pageerror', (e) => {
 await p.addInitScript(() => {
     window.StudyDevice = {
         immersive() {},
+        compose(subject, body) {
+            window.draft = { subject, body }
+        },
         save(name, json) {
             window.exported = JSON.parse(json)
         },
@@ -63,4 +67,27 @@ console.log(
     '安装包网页资源测试',
     await p.evaluate(() => window.exported.db.questions.map((q) => [q.text, q.answer])),
 )
+const tap = (name) => p.getByRole('button', { name, exact: true }).tap()
+await tap('问题反馈')
+await p.locator('.feedbackBody').fill('测试反馈草稿')
+await tap('赞赏作者')
+await p.locator('.payCodes img').first().waitFor()
+await p.waitForTimeout(550)
+await p.screenshot({ path: 'preview/sponsor.png' })
+for (const [name, file] of [
+    ['微信支付', 'wechat'],
+    ['支付宝', 'alipay'],
+]) {
+    await tap('放大' + name + '赞赏码')
+    const image = p.locator('dialog .expandedCode')
+    await image.evaluate((img) => img.decode())
+    const src = await image.getAttribute('src')
+    const original = await readFile('sponsor/' + file + '.jpg')
+    assert.ok(Buffer.from(src.split(',')[1], 'base64').equals(original))
+    await p.getByTitle('关闭', { exact: true }).tap()
+}
+await tap('问题反馈')
+await tap('打开邮件应用')
+assert.equal(await p.evaluate(() => window.draft.body), '测试反馈草稿')
+console.log('两张赞赏码与原文件一致，放大查看与反馈草稿通过')
 await browser.close()
