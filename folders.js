@@ -39,10 +39,43 @@ export function paint(db, id, color) {
 function relocate(db, dirs, move) {
     db.folders = dirs.map(move)
     db.folderInfo = (db.folderInfo || []).map((v) => ({ ...v, id: move(v.id) }))
+    // 排列只记录本级名称。父目录改名时，子树内部的相对顺序不变。
+    for (const row of db.shelfOrder || []) row.id = move(row.id)
     for (const q of db.questions) if (q.folder) q.folder = move(q.folder)
 }
 
+// 目录和题册使用不同前缀，即使名称相同也不会相互覆盖。
+export const dirKey = (path) => 'dir:' + leaf(path)
+export const bookKey = (group) => 'book:' + JSON.stringify([group.subject.id, group.chapter])
+
+function changeSlot(db, path, key, replacement) {
+    const row = db.shelfOrder?.find((v) => v.id === path)
+    if (!row) return
+    row.keys = row.keys.flatMap((k) => (k === key ? replacement : [k]))
+}
+
+// 只修改展示顺序，不重排 db.questions，保持练习、历史和同步按原题号工作。
+export function reorder(db, path, keys, source, target, side) {
+    const next = keys.filter((k) => k !== source)
+    next.splice(next.indexOf(target) + Number(side === 'after'), 0, source)
+    db.shelfOrder = [...(db.shelfOrder || []).filter((v) => v.id !== path), { id: path, keys: next }]
+}
+
+// 题册按文件夹、科目和章节分组。同名同科目会合成一册，所以保留原位并提示先改名。
+export function moveBook(db, group, dest) {
+    const first = group.list[0]
+    const exists = db.questions.some(
+        (q) => (q.folder || '') === dest && q.subject === first.subject && q.chapter === first.chapter,
+    )
+    if (exists) return false
+    changeSlot(db, first.folder || '', bookKey(group), [])
+    for (const q of group.list) q.folder = dest
+    return true
+}
+
 export function moveFolder(db, src, dest) {
+    const replacement = parentOf(src) === parentOf(dest) ? [dirKey(dest)] : []
+    changeSlot(db, parentOf(src), dirKey(src), replacement)
     relocate(db, paths(db), (path) => (within(path, src) ? dest + path.slice(src.length) : path))
     // 输入完整路径时允许顺带创建缺失的中间目录。
     const parents = dest.split('/').slice(0, -1)
@@ -77,5 +110,7 @@ export function removeFolder(db, src) {
         return [target.get(first), ...rest].join('/')
     }
     db.folderInfo = (db.folderInfo || []).filter((v) => v.id !== src)
+    changeSlot(db, parent, dirKey(src), [])
+    db.shelfOrder = (db.shelfOrder || []).filter((v) => v.id !== src)
     relocate(db, dirs, promote)
 }

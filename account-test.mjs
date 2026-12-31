@@ -111,7 +111,7 @@ try{
     await page.addInitScript(()=>{
         window.StudyDevice={immersive(){},github(){},request(id,url,method,auth,body){
             let reply
-            if(url==='https://github.com/login/device/code'&&new URLSearchParams(body).get('client_id')&&method==='POST'&&!auth){
+            if(url==='https://github.com/login/device/code'&&new URLSearchParams(body).get('client_id')&&new URLSearchParams(body).get('scope')===''&&method==='POST'&&!auth){
                 reply={device_code:'mock',user_code:'TEST-ONLY',expires_in:600,interval:.1}
             }else if(url==='https://github.com/login/oauth/access_token'&&new URLSearchParams(body).get('device_code')==='mock'&&!auth){
                 reply=window.mockAuthorized?{access_token:'mock-test'}:{error:'authorization_pending'}

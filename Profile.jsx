@@ -136,7 +136,7 @@ export function Editor({ profile, edit, open }) {
     )
 }
 
-function DeviceCode({ code, open }) {
+export function DeviceCode({ code, open }) {
     const [checking, setChecking] = useState(false)
     const [copied, setCopied] = useState(false)
     useEffect(() => {

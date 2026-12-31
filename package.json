@@ -1,12 +1,12 @@
 {
     "name": "studyflow",
-    "version": "0.6.3",
+    "version": "0.6.4",
     "private": true,
     "type": "module",
     "scripts": {
         "start": "node account-web.mjs",
         "build": "node build.mjs",
-        "test": "node parser-test.mjs && node import-test.mjs && node shelf-test.mjs && node models-test.mjs && node test.mjs && node ocr-test.mjs && node integration.mjs && node account-test.mjs && node updater-test.mjs"
+        "test": "node parser-test.mjs && node import-test.mjs && node shelf-test.mjs && node swipe-test.mjs && node models-test.mjs && node test.mjs && node ocr-test.mjs && node integration.mjs && node account-test.mjs && node updater-test.mjs"
     },
     "dependencies": {
         "@tesseract.js-data/chi_sim": "1.0.0",

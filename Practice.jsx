@@ -57,6 +57,52 @@ function Choices({ q, item, locked, show, change }) {
     })
 }
 
+// 在练习区捕获接触点，便于识别「笔仍在草稿上，手掌又碰到题面」和跨区双指操作。
+// 只把始于题面的单指横滑当成切题，竖向滚动、书写和分隔条继续走各自的处理逻辑。
+function useSwipe(run, enabled, step) {
+    const contacts = useRef(new Set())
+    const swipe = useRef(null)
+    const moved = useRef(false)
+
+    function down(e) {
+        if (e.pointerType === 'mouse') return
+        contacts.current.add(e.pointerId)
+        swipe.current = null
+        moved.current = false
+        if (!enabled || contacts.current.size !== 1 || e.pointerType !== 'touch' || !e.isPrimary) return
+        const panel = e.target.closest('.scroll')
+        if (!panel || e.target.closest('textarea, input, select, canvas, button:not(.option), .katex-display')) return
+
+        // 距离取题面宽度的一成，窄分屏和全屏分别限制到 48 和 96 个 CSS 像素。
+        const distance = Math.min(96, Math.max(48, panel.clientWidth / 10))
+        swipe.current = { x: e.clientX, y: e.clientY, at: run.at, distance }
+    }
+
+    function end(e) {
+        contacts.current.delete(e.pointerId)
+        const start = swipe.current
+        swipe.current = null
+        if (!start || e.type === 'pointercancel' || !enabled || start.at !== run.at) return
+        const dx = e.clientX - start.x
+        const dy = e.clientY - start.y
+        // 横向位移至少是纵向的 1.5 倍，避免斜向阅读手势翻题。
+        if (Math.abs(dx) < start.distance || Math.abs(dx) < Math.abs(dy) * 1.5) return
+        moved.current = true
+        const next = run.at + (dx < 0 ? 1 : -1)
+        if (next >= 0 && next < run.items.length) step(next, dx < 0 ? 'fromRight' : 'fromLeft')
+    }
+
+    return {
+        onPointerDownCapture: down,
+        onPointerCancelCapture: end,
+        onPointerUpCapture: end,
+        // 部分 WebView 松手后还会合成点击，不能把横滑当作选项点击。
+        onClickCapture(e) {
+            if (moved.current && e.nativeEvent.pointerType === 'touch') e.stopPropagation()
+        },
+    }
+}
+
 // 练习在提交后展示解析，模考交卷才批改，主观题显示参考答案后自评。
 export function Practice({ db, run, leave, save, open: popup, pref, setPref, finish }) {
     const [pen, setPen] = useState({
@@ -89,6 +135,9 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
     const history = progress(db, q).history
     const remaining = Math.ceil((run.end - Date.now()) / 1000)
     const split = pref.split && !annotate
+    const swipeEnabled = !annotate && !pref.disableSwipe
+    const swipe = useSwipe(run, swipeEnabled, step)
+    const slide = useRef('')
     const part = annotate ? 'note' : 'ink'
     const subject = db.subjects.find((s) => s.id === q.subject)
     useEffect(() => {
@@ -126,7 +175,8 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
         }
         save()
     }
-    function step(i) {
+    function step(i, direction = '') {
+        slide.current = direction
         setAuto(false)
         setPage(0)
         run.at = i
@@ -182,7 +232,7 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
         </button>
     ))
     return (
-        <div className="practice">
+        <div className="practice" {...swipe}>
             <header>
                 <button title="保存并退出" onClick={leave}>
                     <ArrowLeft />
@@ -238,7 +288,10 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                     }
                 >
                     {annotate && tools}
-                    <div className="scroll">
+                    <div
+                        key={item.id}
+                        className={'scroll ' + (swipeEnabled ? 'swipeArea ' : '') + slide.current}
+                    >
                         <div className="question" style={{ fontSize: pref.font, lineHeight: pref.spacing }}>
                             <div className="line">
                                 <span className="tag">{types[q.type]}</span>

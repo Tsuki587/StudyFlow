@@ -49,7 +49,7 @@ aside .sideBtn.soft:enabled:hover {
     overflow-wrap: anywhere;
 }
 .feedbackBody {
-    min-height: 145px;
+    min-height: 170px;
     resize: vertical;
 }
 .feedbackLabel {
@@ -110,9 +110,12 @@ aside .sideBtn.soft:enabled:hover {
         grid-template-columns: 1fr;
     }
 }
-.settingsContent .contact {
-    font-size: 14px;
-    user-select: all;
+.publicNotice {
+    display: grid;
+    gap: 6px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--soft);
     overflow-wrap: anywhere;
 }
 @media (max-width: 780px) {

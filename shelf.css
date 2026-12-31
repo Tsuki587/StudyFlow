@@ -306,3 +306,65 @@
         font-size: 15px;
     }
 }
+.shelf {
+    position: relative;
+}
+.shelfGrid .tileOpen {
+    user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+}
+.sorting .shelfBar {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 4;
+    border-radius: 12px;
+}
+.sorting .lifting {
+    opacity: 0.36;
+}
+.sorting [data-drop='inside'] {
+    outline: 3px solid var(--blue);
+    outline-offset: 4px;
+    background: var(--soft);
+    border-radius: 14px;
+}
+.shelfTile:is([data-drop='before'], [data-drop='after'])::after {
+    content: '';
+    position: absolute;
+    width: 4px;
+    background: var(--blue);
+    top: 4%;
+    bottom: 4%;
+    border-radius: 5px;
+}
+.shelfTile[data-drop='before']::after {
+    left: -4%;
+}
+.shelfTile[data-drop='after']::after {
+    right: -4%;
+}
+.dragLabel {
+    display: none;
+    position: absolute;
+    z-index: 5;
+    pointer-events: none;
+    max-width: 85%;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--blue);
+    color: var(--surface);
+    padding: 10px 16px;
+    box-shadow: 0 6px 20px #16203632;
+}
+.sorting .dragLabel {
+    display: block;
+}
+@container (max-width:690px) {
+    .dragTip {
+        display: none;
+    }
+}

@@ -146,6 +146,14 @@ export function Settings({
                                 />
                                 草稿纸放在左侧（竖屏在上方）
                             </label>
+                            <label className="line">
+                                <input
+                                    type="checkbox"
+                                    checked={!pref.disableSwipe}
+                                    onChange={() => setPref({ ...pref, disableSwipe: !pref.disableSwipe })}
+                                />
+                                左右滑动切题
+                            </label>
                         </div>
                         <b>屏幕方向</b>
                         <Glass

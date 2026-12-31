@@ -77,6 +77,9 @@ export function valid(db) {
     const str = (x) => typeof x === 'string'
     return (
         (db.folders === undefined || (Array.isArray(db.folders) && db.folders.every(str))) &&
+        (db.shelfOrder === undefined ||
+            (Array.isArray(db.shelfOrder) &&
+                db.shelfOrder.every((v) => str(v?.id) && Array.isArray(v.keys) && v.keys.every(str)))) &&
         (db.folderInfo === undefined ||
             (Array.isArray(db.folderInfo) &&
                 db.folderInfo.every((v) => str(v?.id) && Number.isInteger(v.color)))) &&

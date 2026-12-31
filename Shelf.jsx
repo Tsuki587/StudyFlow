@@ -16,6 +16,10 @@ import { preserve } from './store'
 import {
     colors,
     createFolder,
+    bookKey,
+    dirKey,
+    moveBook,
+    reorder,
     join,
     leaf,
     moveFolder,
@@ -25,6 +29,7 @@ import {
     removeFolder,
     within,
 } from './folders'
+import { useShelfDrag } from './shelfDrag'
 import './shelf.css'
 
 // 两层文件夹对齐同一条底边。题数包含所有子目录，与顶部「新建练习」的范围一致。
@@ -89,10 +94,10 @@ function Menu({ anchor, close, children }) {
 }
 
 // 图标、名称可直接打开；右侧三角拥有独立的触控区域。
-function Tile({ title, date, art, open, actions }) {
+function Tile({ item, folder, title, date, art, open, actions }) {
     const [anchor, show] = useState(null)
     return (
-        <div className="shelfTile">
+        <div className="shelfTile" data-item={item} data-folder={folder}>
             <button className="tileOpen" aria-label={title} title={title} onClick={open}>
                 <span className="coverSlot">{art}</span>
                 <strong>{title}</strong>
@@ -156,6 +161,8 @@ function FolderTile({ db, dir, color, count, created, enter, save, scope }) {
     }
     return (
         <Tile
+            item={dirKey(dir)}
+            folder={dir}
             title={title}
             date={created ? stamp(created) : count + ' 道题'}
             open={() => enter(dir)}
@@ -202,6 +209,7 @@ function ChapterTile({ group, open }) {
     const time = list.reduce((last, q) => Math.max(last, q.imported || 0), 0)
     return (
         <Tile
+            item={bookKey(group)}
             title={chapter || subject.name}
             date={time ? stamp(time) : subject.name + ' · ' + list.length + ' 题'}
             art={<BookCover {...group} />}
@@ -231,6 +239,36 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
     const dirs = paths(db)
     const children = dirs.filter((dir) => parentOf(dir) === path)
     const books = groups.filter((g) => (g.list[0].folder || '') === path)
+    const order = db.shelfOrder?.find((row) => row.id === path)?.keys || []
+    const ranks = new Map(order.map((id, i) => [id, i]))
+    const cards = [
+        ...children.map((dir, i) => ({ key: dirKey(dir), dir, i })),
+        ...(grid ? books.map((group) => ({ key: bookKey(group), group })) : []),
+    ]
+    cards.sort((a, b) => (ranks.get(a.key) ?? order.length) - (ranks.get(b.key) ?? order.length))
+    const drag = useShelfDrag((source, target) => {
+        const item = cards.find((card) => card.key === source)
+        if (!item) return
+        if (target.side !== 'inside') {
+            reorder(
+                db,
+                path,
+                cards.map((card) => card.key),
+                source,
+                target.node.dataset.item,
+                target.side,
+            )
+        } else if (target.path === path) {
+            return
+        } else if (item.dir) {
+            const dest = join(target.path, leaf(item.dir))
+            if (dirs.includes(dest)) return alert('目标位置已有同名文件夹，请先重命名。')
+            moveFolder(db, item.dir, dest)
+        } else if (!moveBook(db, item.group, target.path)) {
+            return alert('目标位置已有同科目的同名章节，请先在「管理」中修改章节名。')
+        }
+        save()
+    })
     const counts = new Map()
     const info = new Map(db.folderInfo?.map((v) => [v.id, v]))
     for (const group of groups) {
@@ -248,18 +286,25 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
         save()
     }
     return (
-        <section className="panel shelf">
+        <section className="panel shelf" {...drag}>
             <div className="line wrap shelfBar">
                 <nav aria-label="题库路径">
-                    <button onClick={() => enter('')}>所有题库</button>
+                    <button data-parent="" onClick={() => enter('')}>
+                        所有题库
+                    </button>
                     {path &&
                         path.split('/').map((name, i, a) => (
-                            <button key={i} onClick={() => enter(a.slice(0, i + 1).join('/'))}>
+                            <button
+                                key={i}
+                                data-parent={a.slice(0, i + 1).join('/')}
+                                onClick={() => enter(a.slice(0, i + 1).join('/'))}
+                            >
                                 <ChevronRight />
                                 <span>{name}</span>
                             </button>
                         ))}
                 </nav>
+                {grid && cards.length > 0 && <small className="dragTip">长按拖动 · 调序或移入文件夹</small>}
                 <button className="soft" onClick={add}>
                     <FolderPlus />
                     新建文件夹
@@ -269,18 +314,21 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
                 </button>
             </div>
             <div className={grid ? 'shelfGrid' : 'shelfRows'}>
-                {children.map((dir, i) => (
-                    <FolderTile
-                        key={'dir:'+dir}
-                        {...{ db, scope, dir, enter, save }}
-                        count={counts.get(leaf(dir)) || 0}
-                        color={info.get(dir)?.color ?? i % colors.length}
-                        created={info.get(dir)?.created}
-                    />
-                ))}
-                {grid &&
-                    books.map((group) => <ChapterTile key={group.list[0].id} group={group} open={open} />)}
+                {cards.map(({ key, dir, i, group }) =>
+                    group ? (
+                        <ChapterTile key={key} group={group} open={open} />
+                    ) : (
+                        <FolderTile
+                            key={key}
+                            {...{ db, scope, dir, enter, save }}
+                            count={counts.get(leaf(dir)) || 0}
+                            color={info.get(dir)?.color ?? i % colors.length}
+                            created={info.get(dir)?.created}
+                        />
+                    ),
+                )}
             </div>
+            <div className="dragLabel" aria-live="polite" />
             {!children.length && !books.length && (
                 <p className="shelfEmpty">这里还是空的，可以新建文件夹或导入题库。</p>
             )}

@@ -49,6 +49,26 @@ const shot = async (name) => {
     await page.waitForTimeout(360)
     await page.screenshot({ path: 'preview/' + name + '.png' })
 }
+// 使用真实触摸事件测试跨行长按和落点，普通点按走原打开逻辑。
+const cdp = await page.context().newCDPSession(page)
+async function drag(from, to, fraction = 0.5) {
+    const src = await button(from).boundingBox()
+    const dst = await button(to).boundingBox()
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+    const x = src.x + src.width / 2
+    const y = src.y + src.height / 2
+    await touch('touchStart', [{ x, y }])
+    await page.locator('.shelf.sorting').waitFor()
+    for (const t of [0.2, 0.55, 0.8, 1]) {
+        await touch('touchMove', [
+            { x: x + (dst.x + dst.width * fraction - x) * t, y: y + (dst.y + dst.height / 2 - y) * t },
+        ])
+    }
+    await page.locator('[data-drop]').waitFor()
+    if (fraction === 0.5) await page.screenshot({ path: 'preview/drag.png' })
+    await touch('touchEnd', [])
+    await page.locator('.shelf.sorting').waitFor({ state: 'detached' })
+}
 await mkdir('preview', { recursive: true })
 try {
     await page.goto(pathToFileURL(resolve('dist/StudyFlow.html')).href)
@@ -61,6 +81,24 @@ try {
     }
     await tap('高数的操作')
     await tap('薄荷绿')
+    await drag('高数', '复变函数', 0.1)
+    assert.equal(await page.locator('.tileOpen').first().getAttribute('title'), '高数')
+    await page.reload()
+    await tap('我的题库')
+    assert.equal(await page.locator('.tileOpen').first().getAttribute('title'), '高数')
+    await drag(chapter, '大学英语', 0.1)
+    assert.equal(await page.locator('.tileOpen').nth(2).getAttribute('title'), chapter)
+    await drag(chapter, '高数')
+    await button(chapter).waitFor({ state: 'hidden' })
+    await button('高数').click()
+    await drag(chapter, '所有题库')
+    await button(chapter).waitFor({ state: 'hidden' })
+    await button('所有题库').click()
+    await drag('复变函数', '大学英语')
+    await button('复变函数').waitFor({ state: 'hidden' })
+    await button('大学英语').click()
+    await drag('复变函数', '所有题库')
+    await button('所有题库').click()
     await tap(chapter)
     await page.getByText('章节题目', { exact: true }).waitFor()
     await tap('管理')

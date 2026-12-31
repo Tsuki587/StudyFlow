@@ -18,14 +18,38 @@ await p.addInitScript(() => {
     window.StudyDevice = {
         immersive() {},
         request(id, url, method, auth, body) {
+            // 只在本地模拟设备授权和创建 Issue，取消或拒绝时不能对外发帖。
+            const reply = (status, data) => window.studyReply(id, { status, text: JSON.stringify(data) })
+            if (url === 'https://github.com/login/device/code') {
+                window.scope = new URLSearchParams(body).get('scope')
+                return reply(200, {
+                    device_code: 'fake',
+                    user_code: 'TEST-CODE',
+                    expires_in: 300,
+                    interval: 0.1,
+                })
+            }
+            if (url === 'https://github.com/login/oauth/access_token') {
+                return reply(
+                    200,
+                    window.granted ? { access_token: 'feedback-fake' } : { error: 'authorization_pending' },
+                )
+            }
+            if (url === 'https://api.github.com/user' && auth === 'Bearer feedback-fake') {
+                return reply(200, { id: 123, login: 'tester' })
+            }
+            if (url === 'https://api.github.com/repos/Tsuki587/StudyFlow/issues') {
+                window.issue = { method, auth, ...JSON.parse(body) }
+                return window.fail ? reply(403, {}) : reply(201, { number: 725 })
+            }
             window.sent = [url, method, auth, JSON.parse(body).model]
             window.studyReply(id, {
                 status: 200,
                 text: JSON.stringify({ choices: [{ message: { content: '模拟原生回复' } }] }),
             })
         },
-        compose(subject, body) {
-            window.draft = { subject, body }
+        openUrl(url) {
+            window.opened = url
         },
         save(name, json) {
             window.exported = JSON.parse(json)
@@ -98,9 +122,41 @@ for (const [name, file] of [
     await p.getByTitle('关闭', { exact: true }).tap()
 }
 await tap('问题反馈')
-await tap('打开邮件应用')
-assert.equal(await p.evaluate(() => window.draft.body), '测试反馈草稿')
-console.log('两张赞赏码与原文件一致，放大查看与反馈草稿通过')
+assert.equal(await p.locator('.feedbackBody').inputValue(), '测试反馈草稿')
+await p.getByText(/反馈将作为公开 Issue/).waitFor()
+await tap('授权 GitHub 发帖')
+await p.getByText('TEST-CODE').waitFor()
+assert.equal(await p.evaluate(() => window.scope), 'public_repo')
+await p.evaluate(() => {
+    window.granted = true
+})
+await p.getByText('@tester', { exact: true }).waitFor()
+p.once('dialog', (d) => d.dismiss())
+await tap('公开提交反馈')
+assert.equal(await p.evaluate(() => window.issue), undefined)
+await p.evaluate(() => {
+    window.fail = true
+})
+p.once('dialog', (d) => d.accept())
+await tap('公开提交反馈')
+await p.getByText(/草稿已保留/).waitFor()
+assert.equal(await p.locator('.feedbackBody').inputValue(), '测试反馈草稿')
+await p.evaluate(() => {
+    window.fail = false
+})
+await tap('授权 GitHub 发帖')
+await p.getByText('@tester', { exact: true }).waitFor()
+await p.screenshot({ path: 'preview/feedback.png' })
+p.once('dialog', (d) => d.accept())
+await tap('公开提交反馈')
+await tap('查看 Issue #725')
+assert.equal(await p.evaluate(() => window.opened), 'https://github.com/Tsuki587/StudyFlow/issues/725')
+const issue = await p.evaluate(() => window.issue)
+assert.equal(issue.method, 'POST')
+assert.equal(issue.auth, 'Bearer feedback-fake')
+assert.match(issue.body, /^测试反馈草稿\n\nStudyFlow v/)
+assert.doesNotMatch(await p.evaluate(() => JSON.stringify([localStorage, sessionStorage])), /feedback-fake/)
+console.log('赞赏码原图、授权、取消发布、失败保留草稿和公开 Issue 成功回执通过')
 await tap('AI 讲解')
 await p.getByLabel('服务商', { exact: true }).selectOption('硅基流动')
 await p.getByLabel('API 密钥').fill('first-test-key')

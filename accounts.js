@@ -147,7 +147,7 @@ export async function unbindGithub(identity) {
     await refreshSession()
 }
 
-// 已注册 OAuth App 使用 GitHub Device Flow，只申请公开身份，不持久化访问令牌。
+// 普通登录只读取公开身份。反馈另行授权，两者都不持久化访问令牌。
 // 接口和轮询协议 https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
 async function github(path, payload, token) {
     const host = token ? 'https://api.github.com' : 'https://github.com'
@@ -164,11 +164,11 @@ async function github(path, payload, token) {
     return JSON.parse(response.text)
 }
 
-export async function githubLogin(client, notify, signal) {
+async function githubAccess(client, notify, signal, scope) {
     if (!/^[A-Za-z0-9_-]{10,48}$/.test(client)) {
         throw Error('请先填写公开的 OAuth Client ID。')
     }
-    const device = await github('/login/device/code', { client_id: client, scope: '' })
+    const device = await github('/login/device/code', { client_id: client, scope })
     if (!device.user_code) {
         throw Error('请确认 Client ID 正确且已启用 Device Flow。')
     }
@@ -222,9 +222,39 @@ export async function githubLogin(client, notify, signal) {
         if (!Number.isSafeInteger(user.id) || !user.login) {
             throw Error('无法确认 GitHub 身份。')
         }
-        return { id: 'github-' + user.id, provider: 'github', githubId: user.id, login: user.login }
+        return { user, token: response.access_token }
     }
     throw Error('设备码已过期，请重新登录。')
+}
+
+export async function githubLogin(client, notify, signal) {
+    const { user } = await githubAccess(client, notify, signal, '')
+    return { id: 'github-' + user.id, provider: 'github', githubId: user.id, login: user.login }
+}
+
+// OAuth App 的 public_repo 范围比创建 Issue 更宽，用户单独授权后也只向固定仓库发帖。
+// 令牌留在本次操作的闭包里，绝不带入身份、账号绑定、同步或题库导出。
+// https://docs.github.com/en/rest/issues/issues#create-an-issue
+export const issues = 'https://github.com/Tsuki587/StudyFlow/issues'
+export async function authorizeFeedback(notify, signal) {
+    const { user, token } = await githubAccess(clientId, notify, signal, 'public_repo')
+    return {
+        login: user.login,
+        async publish(title, body) {
+            const reply = await request(
+                'https://api.github.com/repos/Tsuki587/StudyFlow/issues',
+                'POST',
+                'Bearer ' + token,
+                JSON.stringify({ title, body }),
+                '',
+            )
+            if (reply.status !== 201)
+                throw Error('GitHub 未确认发布，状态码 ' + reply.status + '。请先查看已有反馈再重试。')
+            const { number } = JSON.parse(reply.text)
+            if (!Number.isSafeInteger(number)) throw Error('未取得 Issue 编号，请先查看已有反馈。')
+            return number
+        },
+    }
 }
 
 export function spaceName(identity, space) {

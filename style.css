@@ -750,8 +750,29 @@ progress::-webkit-progress-value {
     touch-action: none;
 }
 .scroll {
+    flex: 1;
     overflow: auto;
     padding: 0 5% 16px;
+}
+.swipeArea {
+    touch-action: pan-y pinch-zoom;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .scroll.fromLeft {
+        --arrival: -9%;
+    }
+    .scroll.fromRight {
+        --arrival: 9%;
+    }
+    .scroll:is(.fromLeft, .fromRight) {
+        animation: questionIn 180ms ease-out;
+    }
+    @keyframes questionIn {
+        from {
+            opacity: 0.55;
+            transform: translateX(var(--arrival));
+        }
+    }
 }
 .question {
     position: relative;
