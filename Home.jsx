@@ -1,3 +1,4 @@
+import { Landscape } from './Landscape'
 import {
     ArrowRight,
     ChevronRight,
@@ -106,7 +107,8 @@ export function Focus({ timer, setTimer, now }) {
     )
 }
 
-export function Home({ db, open, go, resume, timer, setTimer, now, start }) {
+export function Home({ db, open, go, resume, timer, setTimer, now, start, profile, pref }) {
+    const hidden = pref.hidden || []
     const run = db.runs[0]
     const q = run && db.questions.find((q) => q.id === run.items[run.at].id)
     const due = db.questions.filter((q) => progress(db, q).due)
@@ -117,133 +119,140 @@ export function Home({ db, open, go, resume, timer, setTimer, now, start }) {
     return (
         <>
             <section className="hero">
+                <Landscape theme={pref.theme} />
                 <h1>
-                    {greeting}，Tsuki <Sun color="#f6a11b" fill="#ffca51" size={31} />
+                    {greeting}，{profile.nickname} <Sun color="#f6a11b" fill="#ffca51" size={31} />
                 </h1>
                 <p>
                     {done >= db.goal
                         ? '今天的刷题目标已完成，做得好！'
                         : `今天还差 ${db.goal - done} 题就能完成学习目标。`}
                 </p>
-                <Metrics logs={db.logs} />
+                {!hidden.includes(0) && <Metrics logs={db.logs} />}
             </section>
-            <div className="columns">
+            <div className={'columns dashboard ' + (pref.reverse ? 'flipped' : '')}>
                 <div className="stack">
-                    <section className="panel">
-                        <div className="line">
-                            <h2>继续学习</h2>
-                            <div className="grow" />
-                            <button className="text" onClick={() => go(1)}>
-                                全部题库 <ChevronRight />
-                            </button>
-                        </div>
-                        {q ? (
-                            <div className="resume">
-                                <div className="book">
-                                    <BookOpen size={34} />
-                                </div>
-                                <div className="grow">
-                                    <div className="line">
-                                        <h3>{db.subjects.find((s) => s.id === q.subject).name}</h3>
-                                        <small className="tag">{modes[run.mode]}</small>
+                    {!hidden.includes(1) && (
+                        <section className="panel">
+                            <div className="line">
+                                <h2>继续学习</h2>
+                                <div className="grow" />
+                                <button className="text" onClick={() => go(1)}>
+                                    全部题库 <ChevronRight />
+                                </button>
+                            </div>
+                            {q ? (
+                                <div className="resume">
+                                    <div className="book">
+                                        <BookOpen size={34} />
                                     </div>
-                                    <p>{q.chapter}</p>
-                                </div>
-                                <button className="primary" onClick={() => resume(run)}>
-                                    继续刷题 <ArrowRight />
-                                </button>
-                                <div className="line progress">
-                                    <progress value={run.at} max={run.items.length} />
-                                    <small>
-                                        {run.at} / {run.items.length} 题
-                                    </small>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="line empty">
-                                选择一个题库，开始今天的练习
-                                <button
-                                    className="primary"
-                                    onClick={() => (db.questions.length ? open('setup') : open('import'))}
-                                >
-                                    {db.questions.length ? '开始刷题' : '导入题库'}
-                                </button>
-                            </div>
-                        )}
-                    </section>
-                    <section className="panel grow">
-                        <div className="line">
-                            <h2>今日复习</h2>
-                            <span className="tag">{due.length} 题</span>
-                            <div className="grow" />
-                            {due.length > 0 && (
-                                <button className="text accent" onClick={() => start(due, 5, {})}>
-                                    全部复习 <ArrowRight />
-                                </button>
-                            )}
-                        </div>
-                        {db.subjects.map((s) => {
-                            const list = due.filter((q) => q.subject === s.id)
-                            return (
-                                list.length > 0 && (
-                                    <div className="review row" key={s.id}>
-                                        <Badge id={s.id} />
-                                        <div className="grow">
-                                            <b>{s.name}</b>
-                                            <p>{list.length} 道待复习</p>
+                                    <div className="grow">
+                                        <div className="line">
+                                            <h3>{db.subjects.find((s) => s.id === q.subject).name}</h3>
+                                            <small className="tag">{modes[run.mode]}</small>
                                         </div>
-                                        <button className="soft" onClick={() => start(list, 5, {})}>
-                                            开始复习
-                                        </button>
+                                        <p>{q.chapter}</p>
                                     </div>
+                                    <button className="primary" onClick={() => resume(run)}>
+                                        继续刷题 <ArrowRight />
+                                    </button>
+                                    <div className="line progress">
+                                        <progress value={run.at} max={run.items.length} />
+                                        <small>
+                                            {run.at} / {run.items.length} 题
+                                        </small>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="line empty">
+                                    选择一个题库，开始今天的练习
+                                    <button
+                                        className="primary"
+                                        onClick={() => (db.questions.length ? open('setup') : open('import'))}
+                                    >
+                                        {db.questions.length ? '开始刷题' : '导入题库'}
+                                    </button>
+                                </div>
+                            )}
+                        </section>
+                    )}
+                    {!hidden.includes(2) && (
+                        <section className="panel grow">
+                            <div className="line">
+                                <h2>今日复习</h2>
+                                <span className="tag">{due.length} 题</span>
+                                <div className="grow" />
+                                {due.length > 0 && (
+                                    <button className="text accent" onClick={() => start(due, 5, {})}>
+                                        全部复习 <ArrowRight />
+                                    </button>
+                                )}
+                            </div>
+                            {db.subjects.map((s) => {
+                                const list = due.filter((q) => q.subject === s.id)
+                                return (
+                                    list.length > 0 && (
+                                        <div className="review row" key={s.id}>
+                                            <Badge id={s.id} />
+                                            <div className="grow">
+                                                <b>{s.name}</b>
+                                                <p>{list.length} 道待复习</p>
+                                            </div>
+                                            <button className="soft" onClick={() => start(list, 5, {})}>
+                                                开始复习
+                                            </button>
+                                        </div>
+                                    )
                                 )
-                            )
-                        })}
-                        {!due.length && <p className="empty">今天没有待复习的题目。</p>}
-                    </section>
+                            })}
+                            {!due.length && <p className="empty">今天没有待复习的题目。</p>}
+                        </section>
+                    )}
                 </div>
                 <div className="stack">
-                    <section className="panel exams grow">
-                        <div className="line">
-                            <h2>考试倒计时</h2>
-                            <div className="grow" />
-                            <button className="round" title="管理考试" onClick={() => open('exam')}>
-                                <Plus />
-                            </button>
-                        </div>
-                        {exams.map((s) => (
-                            <button
-                                className={'exam c' + (s.id % 4)}
-                                key={s.id}
-                                onClick={() => open('exam', s)}
-                            >
-                                <Badge id={s.id} />
-                                <div className="grow">
-                                    <b>{s.name}</b>
-                                    <p>
-                                        <CalendarDays size={13} /> {s.date.replaceAll('-', '.')}
-                                    </p>
-                                </div>
-                                <span className={days(s.date) >= 0 && days(s.date) <= 2 ? 'no' : ''}>
-                                    {days(s.date) < 0 ? (
-                                        '已结束'
-                                    ) : days(s.date) === 0 ? (
-                                        '今天考试'
-                                    ) : (
-                                        <>
-                                            剩 <strong>{days(s.date)}</strong> 天
-                                        </>
-                                    )}
-                                </span>
-                            </button>
-                        ))}
-                        {!exams.length && (
-                            <button onClick={() => open('exam')}>
-                                <PenLine /> 设置科目与考试日期
-                            </button>
-                        )}
-                    </section>
-                    <Focus {...{ timer, setTimer, now }} />
+                    {!hidden.includes(3) && (
+                        <section className="panel exams grow">
+                            <div className="line">
+                                <h2>考试倒计时</h2>
+                                <div className="grow" />
+                                <button className="round" title="管理考试" onClick={() => open('exam')}>
+                                    <Plus />
+                                </button>
+                            </div>
+                            {exams.map((s) => (
+                                <button
+                                    className={'exam c' + (s.id % 4)}
+                                    key={s.id}
+                                    onClick={() => open('exam', s)}
+                                >
+                                    <Badge id={s.id} />
+                                    <div className="grow">
+                                        <b>{s.name}</b>
+                                        <p>
+                                            <CalendarDays size={13} /> {s.date.replaceAll('-', '.')}
+                                        </p>
+                                    </div>
+                                    <span className={days(s.date) >= 0 && days(s.date) <= 2 ? 'no' : ''}>
+                                        {days(s.date) < 0 ? (
+                                            '已结束'
+                                        ) : days(s.date) === 0 ? (
+                                            '今天考试'
+                                        ) : (
+                                            <>
+                                                剩 <strong>{days(s.date)}</strong> 天
+                                            </>
+                                        )}
+                                    </span>
+                                </button>
+                            ))}
+                            {!exams.length && (
+                                <button onClick={() => open('exam')}>
+                                    <PenLine /> 设置科目与考试日期
+                                </button>
+                            )}
+                        </section>
+                    )}
+                    {(!hidden.includes(4) || timer.until > 0) && <Focus {...{ timer, setTimer, now }} />}
                 </div>
             </div>
         </>

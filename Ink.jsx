@@ -17,7 +17,10 @@ function paint(canvas, lines) {
         ctx.globalCompositeOperation = line.tool === 2 ? 'destination-out' : 'source-over'
         ctx.strokeStyle = line.color
         ctx.lineWidth = line.tool === 1 ? 15 : line.tool === 2 ? 24 : line.size
-        ctx.setLineDash(line.tool === 6 ? [5, 4] : [])
+        const style = line.tool === 0 ? line.style : 0
+        ctx.shadowBlur = style === 2 ? 7 * scale : 0
+        ctx.shadowColor = line.color
+        ctx.setLineDash(line.tool === 6 || style === 1 ? [5, 4] : [])
         ctx.globalAlpha = line.tool === 1 ? 0.32 : line.tool === 7 ? 0.56 : 1
         ctx.beginPath()
         line.points.forEach(([x, y]) => ctx.lineTo(x * w, y * h))

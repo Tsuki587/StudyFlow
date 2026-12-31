@@ -20,6 +20,7 @@ import {
     ChevronsUpDown,
     PanelLeft,
     Timer,
+    ArrowUpCircle,
 } from 'lucide-react'
 import { makeRun, correct, record, percent, clock } from './model'
 import { Home } from './Home'
@@ -30,8 +31,25 @@ import { Exams, Settings } from './Settings'
 import { Importer } from './Import'
 import './style.css'
 import './extra.css'
+import './profile.css'
+import { loadProfile, saveProfile, session, spaceName } from './accounts'
+import { permissions } from './membership'
+import { Avatar, Profile, Login, Editor } from './Profile'
+import { Appearance, ThemePicker, Backdrop, useAppearance } from './Appearance'
+import { UpdateDialog, checkUpdate } from './Updates'
+import { loadUpdatePrefs, shouldAutoCheck } from './updater'
 
-const titles = ['学习首页', '我的题库', '智能复习', '错题本', '我的收藏', '学习统计', '设置']
+const titles = [
+    '学习首页',
+    '我的题库',
+    '智能复习',
+    '错题本',
+    '我的收藏',
+    '学习统计',
+    '设置',
+    '个人中心',
+    '个性化',
+]
 const icons = [House, LibraryBig, CalendarCheck2, BookmarkX, Star, ChartColumn]
 const heads = {
     manage: '编辑与移动',
@@ -46,11 +64,12 @@ const heads = {
     card: '答题卡',
     hand: '提交试卷',
     theme: '切换主题',
+    login: '登录 StudyFlow',
+    password: '更改本机密码',
+    editor: '编辑资料',
+    update: '发现新版本',
 }
 const initial = { theme: 0, dark: false, font: 18, spacing: 1.7, split: true, left: false }
-const spaceKey = 'studyflow.space'
-const prefKey = 'studyflow.pref'
-const firstSpace = JSON.parse(localStorage.getItem(spaceKey)) || (window.StudyDevice ? 'user' : 'demo')
 
 // 保存当前空间，不把演示记录混进个人学习统计。
 function persist(key, value) {
@@ -60,7 +79,7 @@ function persist(key, value) {
         alert('本地保存失败，请在设置中导出备份，避免记录丢失。')
     }
 }
-function Side({ page, go, space, open }) {
+function Side({ page, go, space, open, profile, rights }) {
     return (
         <aside>
             <div className="brand">
@@ -80,7 +99,7 @@ function Side({ page, go, space, open }) {
                         <span>{titles[i]}</span>
                     </>
                 ))}
-                index={page === 6 ? -1 : page}
+                index={page >= 6 ? -1 : page}
                 vertical
                 onPick={go}
             />
@@ -93,11 +112,14 @@ function Side({ page, go, space, open }) {
                 <Settings2 />
                 <span>设置</span>
             </button>
-            <button className="account" onClick={() => go(6)}>
-                <span className="avatar">T</span>
+            <button className="account" aria-label="个人中心" onClick={() => go(7)}>
+                <Avatar profile={profile} />
                 <div className="grow">
-                    <b>Tsuki</b>
-                    <p>{space === 'demo' ? '示例空间' : '个人空间'}</p>
+                    <b>{profile.nickname}</b>
+                    <p>
+                        {rights.owner ? '永久会员 · ' : ''}
+                        {space === 'demo' ? '示例空间' : '个人空间'}
+                    </p>
                 </div>
                 <ChevronsUpDown size={16} />
             </button>
@@ -130,14 +152,10 @@ function Popup({ name, data, api }) {
                         <X />
                     </button>
                 </div>
-                {name === 'theme' && (
-                    <Glass
-                        label="界面主题"
-                        items={['极简白', '纸上时光', '墨白', '灵动', '青柠']}
-                        index={pref.theme}
-                        onPick={(theme) => setPref({ ...pref, theme })}
-                    />
-                )}
+                {name === 'theme' && <ThemePicker {...api} />}
+                {(name === 'login' || name === 'password') && <Login {...api} />}
+                {name === 'editor' && <Editor {...api} />}
+                {name === 'update' && <UpdateDialog {...api} data={data} />}
                 {name === 'exam' && <Exams {...api} data={data} />}
                 {name === 'setup' && <Setup {...api} data={data} />}
                 {name === 'import' && <Importer {...api} path={data || ''} />}
@@ -190,10 +208,33 @@ function Popup({ name, data, api }) {
 }
 
 // 当前练习由 run 引用，退出只移除视图，结束才归档。所有修改通过 save 落盘。
-function App({ initialDb }) {
+function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfile }) {
+    const [profile, changeProfile] = useState(initialProfile)
+    const rights = permissions(identity)
+    async function edit(changes) {
+        const next = { ...profile, ...changes }
+        await saveProfile(identity, next)
+        changeProfile(next)
+    }
+    useEffect(() => {
+        function checkExpiry() {
+            if (identity && Date.now() >= identity.expires) {
+                location.reload()
+            }
+        }
+        const timer = setInterval(checkExpiry, 10000)
+        document.addEventListener('visibilitychange', checkExpiry)
+        return () => {
+            clearInterval(timer)
+            document.removeEventListener('visibilitychange', checkExpiry)
+        }
+    }, [identity])
     const [space, setSpace] = useState(firstSpace)
     const [db, setDb] = useState(initialDb)
-    const [pref, update] = useState(() => JSON.parse(localStorage.getItem(prefKey)) || initial)
+    const scope = spaceName(identity, space)
+    const [saved, update] = useState(() => ({ ...initial, ...JSON.parse(localStorage.getItem(prefKey)) }))
+    const [now, tick] = useState(Date.now)
+    const { pref, style, wallpaper } = useAppearance(saved, profile, rights, now)
     useEffect(() => {
         window.StudyDevice?.immersive(!!pref.immersive)
     }, [pref.immersive])
@@ -201,8 +242,28 @@ function App({ initialDb }) {
     const [mini, collapse] = useState(false)
     const [modal, show] = useState({})
     const [run, setRun] = useState(null)
-    const [now, tick] = useState(Date.now)
     const [timer, setTimer] = useState({ left: 1500, min: 25, until: 0 })
+    const [updateInfo, setUpdateInfo] = useState(null)
+    const [updateState, setUpdateState] = useState({ phase: '', received: 0, total: 0, message: '' })
+    useEffect(() => {
+        window.studyUpdateProgress = (payload) => setUpdateState(payload)
+        return () => {
+            delete window.studyUpdateProgress
+        }
+    }, [])
+    useEffect(() => {
+        if (!shouldAutoCheck()) return
+        const id = setTimeout(() => {
+            checkUpdate()
+                .then((info) => {
+                    if (info.hasUpdate && info.version !== loadUpdatePrefs().dismissed) {
+                        setUpdateInfo(info)
+                    }
+                })
+                .catch(() => {})
+        }, 4000)
+        return () => clearTimeout(id)
+    }, [])
     const date = new Date(now)
     function open(name, data) {
         show({ name, data })
@@ -213,20 +274,20 @@ function App({ initialDb }) {
     }
     function save() {
         setDb({ ...db })
-        store(space, db)
+        store(scope, db)
     }
     async function switchSpace(id) {
-        const next = await loadSpace(id)
+        const next = await loadSpace(spaceName(identity, id))
         setSpace(id)
         persist(spaceKey, id)
         setDb(next)
     }
     async function restore(copy) {
-        await preserve(space, db, '恢复或同步前')
-        await store(space, copy)
+        await preserve(scope, db, '恢复或同步前')
+        await store(scope, copy)
         setDb(copy)
     }
-    const service = useSync(db, space, Boolean(run || modal.name), restore)
+    const service = useSync(db, space, Boolean(run || modal.name), restore, scope)
     useEffect(() => {
         window.studyBack = () => {
             if (modal.name) {
@@ -285,6 +346,11 @@ function App({ initialDb }) {
     }, [run, db.logs, timer.until])
     const api = {
         ...service,
+        scope,
+        profile,
+        edit,
+        rights,
+        identity,
         db,
         save,
         open,
@@ -300,12 +366,23 @@ function App({ initialDb }) {
         space,
         switchSpace,
         restore,
+        updateInfo,
+        setUpdateInfo,
+        updateState,
+        setUpdateState,
     }
     return (
         <div
-            style={pref.accent ? { '--blue': pref.accent } : undefined}
-            className={'app t' + pref.theme + (pref.dark ? ' dark' : '') + (mini ? ' mini' : '')}
+            style={style}
+            className={
+                'app t' +
+                pref.theme +
+                (pref.dark ? ' dark' : '') +
+                (mini ? ' mini' : '') +
+                (wallpaper || pref.theme >= 5 ? ' scenic' : pref.opacity ? ' customOpacity' : '')
+            }
         >
+            <Backdrop {...{ pref, wallpaper }} />
             {run ? (
                 <Practice {...api} />
             ) : (
@@ -318,6 +395,12 @@ function App({ initialDb }) {
                             </button>
                             <h2>{titles[page]}</h2>
                             <div className="grow" />
+                            {updateInfo?.hasUpdate && (
+                                <button className="soft" onClick={() => open('update', updateInfo)}>
+                                    <ArrowUpCircle size={17} />
+                                    新版本 v{updateInfo.version}
+                                </button>
+                            )}
                             {timer.until > 0 && (
                                 <button className="soft digits" onClick={() => go(0)}>
                                     <Timer />
@@ -336,7 +419,10 @@ function App({ initialDb }) {
                             <button title="切换主题" onClick={() => open('theme')}>
                                 <Palette />
                             </button>
-                            <button title="深色模式" onClick={() => setPref({ ...pref, dark: !pref.dark })}>
+                            <button
+                                title="深色模式"
+                                onClick={() => setPref({ ...pref, night: 0, dark: !pref.dark })}
+                            >
                                 {pref.dark ? <Sun /> : <Moon />}
                             </button>
                         </header>
@@ -344,6 +430,8 @@ function App({ initialDb }) {
                         {page > 0 && page < 5 && <Library {...api} />}
                         {page === 5 && <Statistics {...api} />}
                         {page === 6 && <Settings {...api} />}
+                        {page === 7 && <Profile {...api} />}
+                        {page === 8 && <Appearance {...api} />}
                     </main>
                 </>
             )}
@@ -351,10 +439,22 @@ function App({ initialDb }) {
         </div>
     )
 }
-loadSpace(firstSpace)
-    .then((initialDb) => {
-        createRoot(document.getElementById('root')).render(<App initialDb={initialDb} />)
+async function boot() {
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'studyflow.loginChange') location.reload()
     })
-    .catch((e) => {
-        document.getElementById('root').textContent = '学习数据无法读取，请检查本地存储权限。' + e.message
-    })
+    const identity = await session()
+    const prefix = 'studyflow.' + (identity ? identity.id + '.' : '')
+    const spaceKey = prefix + 'space'
+    const prefKey = prefix + 'pref'
+    const firstSpace =
+        JSON.parse(localStorage.getItem(spaceKey)) || (identity || window.StudyDevice ? 'user' : 'demo')
+    const initialDb = await loadSpace(spaceName(identity, firstSpace))
+    const initialProfile = await loadProfile(identity)
+    createRoot(document.getElementById('root')).render(
+        <App {...{ identity, firstSpace, spaceKey, prefKey, initialDb, initialProfile }} />,
+    )
+}
+boot().catch((e) => {
+    document.getElementById('root').textContent = '学习数据无法读取，请检查本地存储权限。' + e.message
+})

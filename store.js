@@ -12,7 +12,11 @@ export async function loadSpace(space) {
         return db
     }
     const old = localStorage.getItem(key)
-    const initial = old ? JSON.parse(old) : space === 'demo' ? demoData() : newData()
+    const initial = old
+        ? JSON.parse(old)
+        : space === 'demo' || space.endsWith('.demo')
+          ? demoData()
+          : newData()
     await store(space, initial)
     return initial
 }

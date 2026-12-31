@@ -21,6 +21,7 @@ const worker = [
     'self.fetch=async url=>new Response(Uint8Array.from(atob(trained[url.split("/").pop().split(".")[0]]),c=>c.charCodeAt(0)));',
     await readFile('node_modules/tesseract.js/dist/worker.min.js', 'utf8'),
 ].join('\n')
+const pkg = JSON.parse(await readFile('package.json', 'utf8'))
 const result = await build({
     entryPoints: ['app.jsx'],
     bundle: true,
@@ -28,7 +29,12 @@ const result = await build({
     minify: true,
     jsx: 'automatic',
     outfile: 'study.js',
-    define: { CMAPS: JSON.stringify(maps), OCR_SOURCE: JSON.stringify(worker) },
+    define: {
+        APP_VERSION: JSON.stringify(pkg.version),
+        GITHUB_CLIENT_ID: JSON.stringify(process.env.STUDYFLOW_GITHUB_CLIENT_ID || 'Ov23liOIqqco0Wcrrpqe'),
+        CMAPS: JSON.stringify(maps),
+        OCR_SOURCE: JSON.stringify(worker),
+    },
     loader: { '.svg': 'dataurl', '.woff2': 'dataurl', '.woff': 'dataurl', '.ttf': 'dataurl' },
     legalComments: 'inline',
 })

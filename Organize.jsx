@@ -60,7 +60,7 @@ export function Folders({ db, save, path, enter }) {
     )
 }
 
-export function Manage({ db, data, save, open, space }) {
+export function Manage({ db, data, save, open, scope }) {
     const [first] = data
     const [chapter, set] = useState(first.chapter)
     const [folder, move] = useState(first.folder || '')
@@ -99,7 +99,7 @@ export function Manage({ db, data, save, open, space }) {
         ) {
             return
         }
-        await preserve(space, db, '删除题目前')
+        await preserve(scope, db, '删除题目前')
         db.questions = db.questions.filter((q) => !ids.has(q.id))
         db.logs = db.logs.filter((x) => !ids.has(x.id))
         db.runs = db.runs.filter((r) => !involved.includes(r))

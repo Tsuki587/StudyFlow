@@ -4,7 +4,7 @@ import { MathText } from './Documents'
 import { letters } from './model'
 
 // 只有个人空间在前台且没有正在编辑的练习时自动同步。网络返回期间本地记录优先。
-export function useSync(db, space, active, restore) {
+export function useSync(db, space, active, restore, scope) {
     const latest = useRef()
     const busy = useRef(false)
     const [status, set] = useState('')
@@ -19,7 +19,7 @@ export function useSync(db, space, active, restore) {
         const unchanged = () =>
             latest.current.db === ref.db && !latest.current.active && latest.current.space === 'user'
         try {
-            const merged = await sync(structuredClone(ref.db), manual, unchanged)
+            const merged = await sync(structuredClone(ref.db), manual, unchanged, scope)
             if (unchanged()) {
                 if (JSON.stringify(ref.db) !== JSON.stringify(merged)) {
                     await ref.restore(merged)

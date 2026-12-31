@@ -60,12 +60,13 @@ function Choices({ q, item, locked, show, change }) {
 export function Practice({ db, run, leave, save, open: popup, pref, setPref, finish }) {
     const [pen, setPen] = useState({
         tool: 0,
-        color: pref.dark ? '#78baff' : '#285fe8',
-        size: 2,
-        only: false,
+        color: pref.penColor || (pref.dark ? '#78baff' : '#285fe8'),
+        size: pref.penSize || 2,
+        style: pref.penStyle,
+        only: !!pref.penOnly,
     })
     const [page, setPage] = useState(0)
-    const [paper, setPaper] = useState(0)
+    const [paper, setPaper] = useState(pref.paper || 0)
     const [annotate, setAnnotate] = useState(false)
     const [ratio, setRatio] = useState(50)
     const [reveal, setReveal] = useState(-1)

@@ -17,14 +17,14 @@ export function config() {
     )
 }
 const pending = new Map()
-let sequence = 0
+let sequence = Math.floor(Math.random() * 1000000000)
 globalThis.studyReply = (id, result) => {
-    pending.get(id)(result)
+    pending.get(id)?.(result)
     pending.delete(id)
 }
 
 // 网页使用 fetch，Android 使用系统 HTTPS 客户端，二者都禁止重定向。
-async function request(url, method, auth, body, tag) {
+export async function request(url, method, auth, body, tag) {
     const dest = new URL(url)
     if (dest.protocol !== 'https:' || dest.username || dest.password) {
         throw Error('请提供 HTTPS 服务地址。')
@@ -35,14 +35,18 @@ async function request(url, method, auth, body, tag) {
             globalThis.StudyDevice.request(sequence, dest.href, method, auth, body, tag)
         })
     }
-    const headers = { Authorization: auth }
+    const headers = auth ? { Authorization: auth } : {}
+    const deviceFlow = dest.origin === 'https://github.com' && !auth && method === 'POST'
+    if (deviceFlow) {
+        headers.Accept = 'application/json'
+    }
     if (body) {
-        headers['Content-Type'] = 'application/json'
+        headers['Content-Type'] = deviceFlow ? 'application/x-www-form-urlencoded' : 'application/json'
     }
     if (tag) {
         headers[tag === '*' ? 'If-None-Match' : 'If-Match'] = tag
     }
-    const response = await fetch(dest, {
+    const response = await fetch(deviceFlow ? dest.pathname : dest, {
         method,
         headers,
         body: body || undefined,
@@ -100,7 +104,7 @@ export function merge(base, local, remote, preferRemote) {
     out.runs.sort((a, b) => b.id - a.id)
     return { out, conflicts }
 }
-export async function sync(db, manual, unchanged) {
+export async function sync(db, manual, unchanged, scope = 'user') {
     const { dav, user, password } = config()
     const auth =
         'Basic ' +
@@ -109,7 +113,7 @@ export async function sync(db, manual, unchanged) {
                 '',
             ),
         )
-    const path = 'sync:' + user + '@' + dav
+    const path = (scope === 'user' ? '' : scope + '.') + 'sync:' + user + '@' + dav
     const base = (await get(path)) || newData()
     const result = await request(dav, 'GET', auth, '', '')
     let out = db
@@ -126,8 +130,8 @@ export async function sync(db, manual, unchanged) {
         const merged = merge(base, db, copy.db, false)
         out = merged.out
         if (merged.conflicts.length) {
-            await preserve('user', db, '同步前')
-            await set('studyflow.user.remote', { date: day(), db: copy.db, reason: '云端冲突副本' })
+            await preserve(scope, db, '同步前')
+            await set('studyflow.' + scope + '.remote', { date: day(), db: copy.db, reason: '云端冲突副本' })
             if (!manual) {
                 throw Error('有冲突，请点立即同步处理。')
             }

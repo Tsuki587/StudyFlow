@@ -1,3 +1,5 @@
+import { ThemePicker } from './Appearance'
+import { UpdateSection } from './Updates'
 import { useState } from 'react'
 import { Glass } from './Glass'
 import { Plus, Download, Upload, Moon } from 'lucide-react'
@@ -43,7 +45,23 @@ export function Exams({ db, save, open, data }) {
     )
 }
 
-export function Settings({ pref, setPref, db, save, space, switchSpace, restore, syncNow, status }) {
+export function Settings({
+    go,
+    open,
+    rights,
+    scope,
+    pref,
+    setPref,
+    db,
+    save,
+    space,
+    switchSpace,
+    restore,
+    syncNow,
+    status,
+    updateInfo,
+    setUpdateInfo,
+}) {
     const [msg, set] = useState('')
     const [copies, list] = useState([])
     function backup() {
@@ -66,19 +84,19 @@ export function Settings({ pref, setPref, db, save, space, switchSpace, restore,
     return (
         <div className="stack">
             <section className="panel stack">
-                <h2>外观与书写</h2>
-                <Glass
-                    label="界面主题"
-                    items={['极简白', '纸上时光', '墨白', '灵动', '青柠']}
-                    index={pref.theme}
-                    onPick={(theme) => setPref({ ...pref, theme })}
-                />
+                <div className="line">
+                    <h2 className="grow">外观与书写</h2>
+                    <button className="soft" onClick={() => go(7)}>
+                        个人中心
+                    </button>
+                </div>
+                <ThemePicker {...{ go, open, rights, pref, setPref }} />
                 <div className="line wrap">
                     <label className="line">
                         <input
                             type="checkbox"
                             checked={pref.dark}
-                            onChange={() => setPref({ ...pref, dark: !pref.dark })}
+                            onChange={() => setPref({ ...pref, night: 0, dark: !pref.dark })}
                         />
                         <Moon size={17} />
                         深色模式
@@ -169,7 +187,7 @@ export function Settings({ pref, setPref, db, save, space, switchSpace, restore,
                 <p>两个空间各自保存在本机。卸载或清除应用数据前请导出备份。</p>
                 <h3>本地备份</h3>
                 <p>每天首次保存时自动备份。恢复前自动保存当前副本。</p>
-                <button className="soft" onClick={async () => list(await snapshots(space))}>
+                <button className="soft" onClick={async () => list(await snapshots(scope))}>
                     查看本地快照
                 </button>
                 {copies.map((c, i) => (
@@ -201,6 +219,7 @@ export function Settings({ pref, setPref, db, save, space, switchSpace, restore,
                 </div>
                 {msg && <p>{msg}</p>}
             </section>
+            <UpdateSection {...{ updateInfo, setUpdateInfo, open }} />
             <Services {...{ space, syncNow, status }} />
         </div>
     )

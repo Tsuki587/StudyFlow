@@ -1,4 +1,4 @@
-# StudyFlow 0.2.0
+# StudyFlow 0.3.0
 
 ## 在 iQOO Pad5 上使用
 
@@ -56,9 +56,29 @@ A. 栈 B. 队列 C. 树
 
 密钥和 WebDAV 账号设置只在本次会话有效，不随备份导出。应用进程退出后可能需要重新填写。未配置时个人题库、OCR、作答、复习和统计均可离线使用。
 
+## 个人中心与个性化
+
+左侧底部进入「个人中心」，可管理资料、查看学习足迹、佩戴成就徽章，并前往「个性化与高级主题」。
+
+- **本机账号**：使用邮箱作为本机登录名创建账号，密码通过 Web Crypto PBKDF2-SHA256（60 万次迭代）校验，连续输错 5 次锁定 1 分钟，支持修改密码。不同账号与游客空间数据相互隔离，首次登录可选择是否将游客空间的个人题库和记录复制到新账号。本机账号无法通过邮箱找回密码，请定期导出备份。
+- **GitHub 登录**：通过 OAuth Device Flow 仅读取公开身份，不持久化访问令牌。Android 安装包和 `npm start` 启动的本机网页版（`http://127.0.0.1:4173`）支持 GitHub 登录；直接打开独立 `dist/StudyFlow.html` 时使用本机账号。构建时可通过 `STUDYFLOW_GITHUB_CLIENT_ID` 覆盖默认的公开 Client ID。
+- **主题与外观**：包含 5 套基础主题和 5 套高级主题（液态玻璃、樱花粉、深海蓝、森林绿、极光紫），支持手动/跟随系统/定时夜间（19:00–次日 7:00）明暗切换、强调色、本机壁纸（最大 10 MB，仅存本机）、卡片不透明度、动态背景（开启减少动态效果或打印时自动隐藏）、阅读字体及自定义字体导入、默认手写笔样式与草稿纸、首页卡片显隐及左右栏交换。
+- **权益说明**：当前体验模式免费开放全部个性化功能；站主永久会员仅根据已验证的 GitHub 数字 ID 判定，不从昵称、邮箱、备份或外观偏好读取身份。
+
+## 应用内更新与发布
+
+Android 客户端支持应用内检测新版本、下载校验并唤起系统安装器覆盖升级（保留本地题库、笔迹与账号数据）。
+
+- **使用方式**：客户端启动 4 秒后默认静默检查一次（每 6 小时最多一次），也可随时在「设置 → 应用更新」手动点击「检查更新」。如国内直连 GitHub 较慢，可展开「高级：自定义更新源」填写自建 HTTPS `update.json` 地址。
+- **发布新版本**：
+  1. 同步递增 `package.json` 的 `version` 与 `android/AndroidManifest.xml` 的 `versionCode`、`versionName`。
+  2. 保持使用同一把 `.signing/studyflow.p12` 密钥执行 `npm run build` 与 `./android/build.ps1`，生成 `dist/StudyFlow.apk` 与 `dist/StudyFlow.apk.sha256`。
+  3. 在 GitHub 仓库创建一个 Release（tag 如 `v0.3.1`，非草稿/预发布），上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
+- **安全校验**：下载仅允许 HTTPS（允许最多 5 次 HTTPS 重定向，不附带授权头）；安装前校验 SHA-256、`cn.tsuki.studyflow` 包名、更高 `versionCode` 以及与当前已安装应用完全一致的签名证书。首次升级时需在系统设置中允许 StudyFlow 安装未知应用一次。
+
 ## 构建和验证
 
-使用 Node.js 24 执行 `npm ci`、`npm run build`。设置 `CHROME_PATH` 后执行 `npm test` 运行离线刷题、识别、模拟 AI 和双端 WebDAV 测试。运行 `node motion.mjs` 可重新录制玻璃切换动图。
+使用 Node.js 24 执行 `npm ci`、`npm run build`，或 `npm start` 在 `http://127.0.0.1:4173` 运行本机网页版（用于代理 GitHub Device Flow 请求）。设置 `CHROME_PATH` 后执行 `npm test` 运行离线刷题、识别、模拟 AI、双端 WebDAV、本机账号、模拟 GitHub 登录与更新逻辑测试。运行 `node motion.mjs` 可重新录制玻璃切换动图。
 
 Windows 构建使用 JDK 21、Android 平台 35 与 Build Tools 35.0.0。将官方 platform-35_r02.zip 与 build-tools_r35_windows.zip 解压到 `.toolchain`，保留 `android-35` 和 `android-15` 目录名。设置 `JAVA_HOME`，执行 `./android/build.ps1`。签名材料在本机 `.signing` 中，请妥善保管，更新时需用相同密钥。不要将此目录与 APK 一起发送。构建产物、签名材料和 SDK 已从版本控制排除。
 

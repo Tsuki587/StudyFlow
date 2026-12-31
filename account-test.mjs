@@ -1,0 +1,134 @@
+import { chromium } from 'playwright-core'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {permissions,features} from './membership.js'
+
+const owner={id:'github-238653660',provider:'github',githubId:238653660}
+const guest={id:'local-1',provider:'local',login:'Tsuki587'}
+assert.equal(permissions({...guest,githubId:owner.githubId},null,false).owner,false)
+assert.equal(permissions({...owner,githubId:123,login:'Tsuki587'}).owner,false)
+const grant={account:guest.id,features:['themes'],expires:Date.now()+100000}
+for(const key of Object.keys(features)){
+    assert.equal(permissions(owner,null,false).can(key),true)
+    assert.equal(permissions(null).can(key),true)
+    assert.equal(permissions(guest,grant,false).can(key),key==='themes')
+    assert.equal(permissions(guest,{...grant,expires:0},false).can(key),false)
+    assert.equal(permissions({...guest,id:'local-2'},grant,false).can(key),false)
+}
+
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
+const page=await browser.newPage({viewport:{width:1280,height:800},offline:true})
+page.setDefaultTimeout(6500)
+page.on('pageerror',e=>{console.error(e);process.exitCode=1})
+const btn=name=>page.getByRole('button',{name,exact:true}).first()
+const click=name=>btn(name).click()
+const label=name=>page.getByLabel(name,{exact:true}).first()
+const shows=text=>page.getByText(text,{exact:true}).first().waitFor()
+const shot=async name=>{await page.waitForTimeout(540);await page.screenshot({path:'preview/'+name+'.png'})}
+const nav=async name=>{await Promise.all([page.waitForNavigation(),click(name)]);await btn('个人中心').waitFor()}
+const local=async(password,register=false)=>{
+    await click('个人中心')
+    await click('登录 / 注册')
+    if(register)await click('本机注册')
+    await label('邮箱').fill('Tsuki587@example.org')
+    await label('密码').fill(password)
+}
+await mkdir('preview',{recursive:true})
+try{
+    await page.goto(pathToFileURL(resolve('dist/StudyFlow.html')).href)
+    await click('个人中心')
+    await shot('profile')
+    await click('个性化与高级主题')
+    await click('樱花粉')
+    await shot('gallery')
+    for(const name of ['森林绿','液态玻璃','深海蓝','极光紫']){
+        await click(name)
+        await click('学习首页')
+        await shot('scene-'+name)
+        await page.getByTitle('切换主题',{exact:true}).click()
+        await click('个性化与高级主题')
+    }
+    await click('落樱')
+    await click('虚线')
+    await click('方格')
+    await label('考试倒计时').uncheck()
+    await label('上传壁纸').setInputFiles('preview/profile.png')
+    await btn('移除壁纸').waitFor()
+    await page.reload()
+    await page.locator('.app.t9 .wallpaper').waitFor()
+    assert.equal(await page.locator('.exams').count(),0)
+    await click('继续刷题')
+    await label('草稿纸').waitFor()
+    assert.equal(await label('草稿纸').inputValue(),'1')
+    await page.reload()
+    await local('test-pass-1',true)
+    await nav('创建本机账号')
+    await page.locator('.app.t0').waitFor()
+    await click('个人中心')
+    await shows('免费体验')
+    await click('编辑资料')
+    await label('昵称').fill('本机用户')
+    await label('上传头像').setInputFiles('preview/profile.png')
+    await page.locator('.portrait img').waitFor()
+    await click('保存资料')
+    await page.locator('.identity img').waitFor()
+    await click('更改本机密码')
+    await label('密码').fill('test-pass-1')
+    await label('新密码').fill('test-pass-2')
+    await click('保存新密码')
+    await page.locator('dialog').waitFor({state:'detached'})
+    await nav('退出登录')
+    await page.locator('.app.t9 .wallpaper').waitFor()
+    await local('test-pass-1')
+    await click('登录本机账号')
+    await shows('本机密码错误，请重新输入。')
+    await label('密码').fill('test-pass-2')
+    await nav('登录本机账号')
+    await shows('本机用户')
+    await click('个人中心')
+    await nav('退出登录')
+    await local('test-pass-1',true)
+    await click('创建本机账号')
+    await shows('此邮箱在本机已有账号，请直接登录。')
+    await page.getByTitle('关闭',{exact:true}).click()
+    // 模拟 Android 原生桥，只在测试页面内返回虚构的登录响应。
+    await page.addInitScript(()=>{
+        window.StudyDevice={immersive(){},request(id,url,method,auth,body){
+            let reply
+            if(url==='https://github.com/login/device/code'&&new URLSearchParams(body).get('client_id')&&method==='POST'&&!auth){
+                reply={device_code:'mock',user_code:'TEST-ONLY',expires_in:600,interval:.1}
+            }else if(url==='https://github.com/login/oauth/access_token'&&new URLSearchParams(body).get('device_code')==='mock'&&!auth){
+                reply={access_token:'mock-test'}
+            }else if(url==='https://api.github.com/user'&&auth==='Bearer mock-test'&&method==='GET'){
+                reply={id:238653660,login:'Tsuki587'}
+            }else{throw Error('Unexpected request')}
+            window.studyReply(id,{status:200,text:JSON.stringify(reply)})
+        }}
+    })
+    await page.reload()
+    await click('个人中心')
+    await click('登录 / 注册')
+    await nav('使用 GitHub 登录')
+    await click('个人中心')
+    await shows('永久会员')
+    await shot('owner-test')
+    await page.setViewportSize({width:1024,height:640})
+    await shot('owner-compact')
+    await click('个性化与高级主题')
+    await shot('gallery-compact')
+    await page.evaluate(async()=>{
+        const req=indexedDB.open('keyval-store')
+        const database=await new Promise(resolve=>req.onsuccess=()=>resolve(req.result))
+        const tx=database.transaction('keyval','readwrite')
+        const store=tx.objectStore('keyval')
+        const session=store.get('identity.session')
+        session.onsuccess=()=>store.put({...session.result,expires:0},'identity.session')
+        await new Promise(resolve=>tx.oncomplete=resolve)
+    })
+    await page.reload()
+    await click('个人中心')
+    await btn('登录 / 注册').waitFor()
+    console.log('本机账号、改密、头像、登录隔离、会员授权、模拟 GitHub 登录、会话过期与外观通过')
+}finally{await browser.close()}
