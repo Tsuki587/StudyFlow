@@ -99,6 +99,7 @@ export function Notebook({ db, save, data, pref }) {
 
 // 底稿与讲解层分别绘制，橡皮、套索和撤销只作用于当前层。
 function Note({ note, q, back, canEdit, pref, save, remove }) {
+    const [preview, setPreview] = useState(false)
     const [layer, switchTo] = useState('overlay')
     const [hidden, hide] = useState(false)
     const [pen, setPen] = useState({
@@ -145,13 +146,25 @@ function Note({ note, q, back, canEdit, pref, save, remove }) {
                     <MathText text={q.text} />
                 </details>
             )}
-            <textarea
-                aria-label="笔记正文"
-                placeholder="整理知识点、解法或错因…"
-                readOnly={!canEdit}
-                value={note.text}
-                onChange={(e) => patch({ text: e.target.value })}
-            />
+            <div className="line wrap">
+                <b className="grow">笔记正文</b>
+                <button className="soft" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+                    {preview ? (canEdit ? '继续编辑' : '查看原文') : '排版预览'}
+                </button>
+            </div>
+            {preview ? (
+                <div className="panel notePreview">
+                    <MathText text={note.text || '还没有文字笔记'} full />
+                </div>
+            ) : (
+                <textarea
+                    aria-label="笔记正文"
+                    placeholder="整理知识点、解法或错因，支持 Markdown 和 LaTeX 公式…"
+                    readOnly={!canEdit}
+                    value={note.text}
+                    onChange={(e) => patch({ text: e.target.value })}
+                />
+            )}
             <div className="line wrap">
                 {canEdit &&
                     ['base', 'overlay'].map((key, i) => (

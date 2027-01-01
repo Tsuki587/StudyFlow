@@ -75,6 +75,8 @@ export function valid(db) {
         Array.isArray(lines) && lines.every((l) => Array.isArray(l.points) && l.points.every(Array.isArray))
     const item = (x) => ids.has(x.id) && typeof x.value === 'string' && ink(x.ink) && ink(x.note)
     const str = (x) => typeof x === 'string'
+    const image = (s) => str(s) && /^data:image\/(png|jpeg|webp);base64,/.test(s)
+    const pictures = (a) => a === undefined || (Array.isArray(a) && a.every(image))
     return (
         (db.notebooks === undefined ||
             (Array.isArray(db.notebooks) &&
@@ -107,7 +109,9 @@ export function valid(db) {
                 str(q.chapter) &&
                 (q.folder === undefined || str(q.folder)) &&
                 str(q.why) &&
-                (!q.images || q.images.every((s) => /^data:image\/(png|jpeg|webp);base64,/.test(s))),
+                pictures(q.images) &&
+                pictures(q.answerImages) &&
+                (q.solutionImage === undefined || image(q.solutionImage)),
         ) &&
         db.logs.every((x) => item(x) && Number.isFinite(x.time)) &&
         db.runs.every((r) => r.items[r.at] && r.items.every((x) => item(x) && Array.isArray(x.order)))

@@ -38,6 +38,7 @@ public class Main extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         view = new WebView(this);
+        view.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         setContentView(view);
         view.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),

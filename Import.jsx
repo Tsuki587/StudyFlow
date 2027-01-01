@@ -3,7 +3,8 @@ import { valid } from './store'
 import { generate } from './Services'
 import { useModel } from './Models'
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
-import { MathText, Pictures, Crop, hasMath } from './Documents'
+import { MathText, Pictures, Crop, hasMath, Solution } from './Documents'
+import { hasFormat } from './format'
 import { types } from './model'
 import { FileUp, Plus, Trash2 } from 'lucide-react'
 import { Glass } from './Glass'
@@ -34,8 +35,38 @@ function FormulaPreview({ q }) {
     )
 }
 
+async function stackImages(images) {
+    if (!images.length) return
+    if (images.length === 1) return images[0]
+    const parts = await Promise.all(
+        images.map(async (src) => {
+            const image = new Image()
+            image.src = src
+            await image.decode()
+            return image
+        }),
+    )
+    const gap = 8
+    const width = Math.max(...parts.map((image) => image.naturalWidth))
+    const height = parts.reduce((sum, image) => sum + image.naturalHeight, gap * (parts.length - 1))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, width, height)
+    let y = 0
+    for (const image of parts) {
+        ctx.drawImage(image, 0, y)
+        y += image.naturalHeight + gap
+    }
+    return canvas.toDataURL('image/jpeg', 0.95)
+}
+
+const missingAnswer = (q) => !q.answer && !q.answerImages?.length
+
 export function Editor({ q, edit, remove, pages = [], showSource = false }) {
-    const math = [q.text, ...q.opts].some(hasMath)
+    const math = [q.text, ...q.opts].some(hasFormat)
     const inputs = (
         <>
             <textarea value={q.text} placeholder="题干" onChange={(e) => edit({ text: e.target.value })} />
@@ -77,7 +108,7 @@ export function Editor({ q, edit, remove, pages = [], showSource = false }) {
                     </button>
                 )}
             </div>
-            {math && <FormulaPreview q={q} />}
+            {math && !(q.paper && q.solutionImage) && <FormulaPreview q={q} />}
             {showSource ? (
                 <details>
                     <summary>编辑题干与公式源码</summary>
@@ -102,7 +133,7 @@ export function Editor({ q, edit, remove, pages = [], showSource = false }) {
             {q.ai && <b className="tag">AI 生成 · 请核对</b>}
             <input
                 value={q.answer}
-                placeholder="参考答案，选择题填字母，留空则自评"
+                placeholder={q.answerImages?.length ? '已提取原卷答案图，可补充文字' : '参考答案，选择题填字母，留空则自评'}
                 onChange={(e) =>
                     edit({
                         answer:
@@ -114,15 +145,24 @@ export function Editor({ q, edit, remove, pages = [], showSource = false }) {
                     })
                 }
             />
-            {hasMath(q.answer) && (
+            {hasFormat(q.answer) && (
                 <div>
                     <MathText text={q.answer} />
                 </div>
             )}
-            <textarea value={q.why} placeholder="解析" onChange={(e) => edit({ why: e.target.value })} />
-            {hasMath(q.why) && (
+            {(q.solutionImage || !!q.answerImages?.length) && (
+                <>
+                    <Solution q={q} preview />
+                    {!!q.answerImages?.length && <button onClick={() => edit({ answerImages: [] })}>移除答案图</button>}
+                    {q.solutionImage && (
+                        <button onClick={() => edit({ solutionImage: undefined })}>移除解析图，改用文字</button>
+                    )}
+                </>
+            )}
+            {!q.solutionImage && <textarea value={q.why} placeholder="解析" onChange={(e) => edit({ why: e.target.value })} />}
+            {!q.solutionImage && hasFormat(q.why) && (
                 <div>
-                    <MathText text={q.why} />
+                    <MathText text={q.why} full />
                 </div>
             )}
         </section>
@@ -139,7 +179,7 @@ function Compare({ q, pages, patch, remove, split, merge, rerun, ai, busy }) {
     const regions = q.source?.regions || []
     const [level, reason] = review(q)
     const sourcePages = regions.length ? regions.map((r) => r.page) : q.source ? [] : pages
-    const showSource = q.paper && [q.text, ...q.opts].some(hasMath)
+    const showSource = q.paper && (!!q.solutionImage || [q.text, ...q.opts].some(hasMath))
     const rawInput = <textarea aria-label="原题文字" value={raw} onChange={(e) => write(e.target.value)} />
     return (
         <div className="compare">
@@ -373,6 +413,8 @@ export function Importer({ db, save, open, path }) {
         first.paper = current.paper
         first.source.regions = current.source.regions
         if (result.length === 1) {
+            first.solutionImage = current.solutionImage
+            first.answerImages = current.answerImages
             if (!first.answer) first.answer = current.answer
             if (!first.why) first.why = current.why
         }
@@ -448,7 +490,7 @@ export function Importer({ db, save, open, path }) {
         setMsg('AI 识别完成，请核对答案。')
     }
     async function generateAI(material) {
-        const pending = list.filter((q) => !q.answer)
+        const pending = list.filter(missingAnswer)
         setMsg('正在生成…')
         const batch = []
         if (material) batch.push(...(await generate(writer.id, [], material)))
@@ -457,7 +499,7 @@ export function Importer({ db, save, open, path }) {
                 batch.push(...(await generate(writer.id, pending.slice(i, i + 10), '')))
             }
         remember({ list, index: at || 0 })
-        setList(material ? [...list, ...batch] : list.map((q) => (q.answer ? q : batch.shift())))
+        setList(material ? [...list, ...batch] : list.map((q) => (missingAnswer(q) ? batch.shift() : q)))
         focus(material ? list.length : 0)
         setMsg('已标记 AI 生成内容，请逐题核对。')
     }
@@ -486,8 +528,11 @@ export function Importer({ db, save, open, path }) {
         open('')
     }
 
-    function merge() {
+    async function merge() {
         const prev = list[at - 1]
+        const solutionImage = await stackImages(
+            [prev.solutionImage, current.solutionImage].filter(Boolean),
+        )
         replace(
             2,
             [
@@ -495,6 +540,8 @@ export function Importer({ db, save, open, path }) {
                     ...current,
                     text: prev.text + '\n' + current.text,
                     images: [...(prev.images || []), ...(current.images || [])],
+                    answerImages: [...(prev.answerImages || []), ...(current.answerImages || [])],
+                    solutionImage,
                     opts: [...prev.opts, ...current.opts],
                     answer: current.answer || prev.answer,
                     why: prev.why + current.why,
@@ -630,7 +677,7 @@ export function Importer({ db, save, open, path }) {
                         用粘贴资料生成模拟题
                     </button>
                     <button
-                        disabled={!list.some((q) => !q.answer)}
+                        disabled={!list.some(missingAnswer)}
                         onClick={() => task(() => generateAI(''))}
                     >
                         批量生成缺失答案和解析

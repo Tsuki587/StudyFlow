@@ -50,19 +50,28 @@ const packages = [
     'scheduler',
     'cfb',
     'katex',
+    'markdown-it',
+    'markdown-it-cjk-friendly',
+    'entities',
+    'linkify-it',
+    'mdurl',
     'tesseract.js-core',
 ]
 const notices = await Promise.all(
     packages.map(async (name) => name + '\n' + (await readFile('node_modules/' + name + '/LICENSE', 'utf8'))),
 )
 notices.push(await readFile('node_modules/tesseract.js/LICENSE.md', 'utf8'))
+notices.push(await readFile('node_modules/punycode.js/LICENSE-MIT.txt', 'utf8'))
+notices.push(await readFile('node_modules/uc.micro/LICENSE.txt', 'utf8'))
+notices.push(await readFile('node_modules/get-east-asian-width/license', 'utf8'))
 notices.push('idb-keyval and Tesseract traineddata (chi_sim, eng) — Apache-2.0')
 await mkdir('dist', { recursive: true })
 await writeFile(
     'dist/StudyFlow.html',
     `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StudyFlow · 学习空间</title><style>${css.text}</style></head>
-<body><div id="root"></div><script>${js.text.replaceAll(/<\/script/gi, '<\\/script')}</script>
+<title>StudyFlow · 学习空间</title></head>
+<body>${await readFile('launch.html', 'utf8')}
+<style>${css.text}</style><div id="root"></div><script>${js.text.replaceAll(/<\/script/gi, '<\\/script')}</script>
 <template id="licenses">${notices.join('\n').replaceAll('<', '&lt;')}</template></body></html>`,
 )

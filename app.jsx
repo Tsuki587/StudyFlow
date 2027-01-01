@@ -25,7 +25,7 @@ import {
     Timer,
     ArrowUpCircle,
 } from 'lucide-react'
-import { makeRun, correct, record, percent, clock } from './model'
+import { makeRun, correct, manualAnswer, record, percent, clock } from './model'
 import { Home } from './Home'
 import { Glass } from './Glass'
 import { Practice } from './Practice'
@@ -35,6 +35,7 @@ import { Importer } from './Import'
 import './style.css'
 import './extra.css'
 import './profile.css'
+import './format.css'
 import { loadProfile, saveProfile, session, spaceName, setSessionListener, refreshSession } from './accounts'
 import { Avatar, Profile, Login, BindGithub, Editor } from './Profile'
 import { Appearance, ThemePicker, Backdrop, useAppearance } from './Appearance'
@@ -215,7 +216,9 @@ function Popup({ name, data, api }) {
                         <p>
                             共 {data.items.length} 题　已判分 {logs.length} 题　正确率 {percent(logs)}
                         </p>
-                        {data.mode === 6 && <p>主观题先记为未得分，请展开下方记录自行判分。</p>}
+                        {data.mode === 6 && (
+                            <p>主观题和公式填空题先记为未得分，请展开下方记录自行判分。</p>
+                        )}
                         <button className="primary" onClick={() => open('')}>
                             完成
                         </button>
@@ -234,7 +237,26 @@ function Popup({ name, data, api }) {
 }
 
 // 当前练习由 run 引用，退出只移除视图，结束才归档。所有修改通过 save 落盘。
+// 首页与书页动画同时加载。等两者都完成再淡出，切换账号不重复播放。
+async function revealApp() {
+    const cover = document.getElementById('launch')
+    if (!cover) return
+    const motions = cover.getAnimations({ subtree: true })
+    await Promise.allSettled(motions.map((motion) => motion.finished))
+    if (motions.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        await cover.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 220,
+            easing: 'ease-out',
+            fill: 'forwards',
+        }).finished
+    }
+    cover.remove()
+}
+
 function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfile }) {
+    useLayoutEffect(() => {
+        revealApp()
+    }, [])
     const [profile, changeProfile] = useState(initialProfile)
     async function edit(changes) {
         const next = { ...profile, ...changes }
@@ -348,7 +370,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
             for (const item of r.items) {
                 const q = db.questions.find((x) => x.id === item.id)
                 db.logs.push({
-                    ...record(r, item, q.type < 4 && !!q.answer && correct(q, item.value)),
+                    ...record(r, item, !manualAnswer(q) && correct(q, item.value)),
                     points: r.prefs.weights?.[q.type],
                 })
             }
@@ -496,5 +518,6 @@ async function boot() {
     )
 }
 boot().catch((e) => {
+    document.getElementById('launch')?.remove()
     document.getElementById('root').textContent = '学习数据无法读取，请检查本地存储权限。' + e.message
 })

@@ -141,14 +141,14 @@ export function Grader({ q, item, save, apply }) {
             {result && (
                 <div className="stack">
                     <b>建议得分 {result.score} / 100</b>
-                    <p>
+                    <div>
                         <b>评分依据　</b>
-                        <MathText text={result.feedback} />
-                    </p>
-                    <p>
+                        <MathText text={result.feedback} full />
+                    </div>
+                    <div>
                         <b>改进建议　</b>
-                        <MathText text={result.suggestion} />
-                    </p>
+                        <MathText text={result.suggestion} full />
+                    </div>
                     <small>仅供参考。采纳后按 60 分及以上记作正确，模考按得分比例计分。仍可手动修改。</small>
                     <button className="soft" disabled={busy} onClick={() => apply(result.score)}>
                         采纳建议分数

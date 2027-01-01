@@ -1,3 +1,4 @@
+import { MathText } from './Documents'
 import { useState } from 'react'
 import { Download, RefreshCw, ExternalLink, ShieldCheck } from 'lucide-react'
 import { request } from './network'
@@ -161,7 +162,7 @@ export function UpdateDialog({ data, updateState, setUpdateState, open }) {
                 </span>
             </div>
             {info.notes ? (
-                <pre className="releaseNotes">{info.notes}</pre>
+                <div className="releaseNotes"><MathText text={info.notes} full /></div>
             ) : (
                 <p>包含稳定性改进与功能更新，升级后本地学习数据不受影响。</p>
             )}

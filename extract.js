@@ -2,7 +2,8 @@ import { strFromU8 } from 'fflate'
 import { binaryWord, docx, recognize } from './Documents'
 import { getDocument } from 'pdfjs-dist/build/pdf.mjs'
 import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs'
-import { pdfRows, regions, cropSource } from './layout'
+import { pdfParts, readingOrder, regions, cropSource } from './layout'
+import { workedPage } from './worked'
 import { parseQuestions } from './question-parser'
 import { hasFigure, hasFormula } from './math-detect.js'
 
@@ -54,8 +55,10 @@ export async function extract(file, images, pages, scan, layout, report) {
                 const view = page.getViewport({ scale: 1600 / page.getViewport({ scale: 1 }).width })
                 canvas.width = view.width
                 canvas.height = view.height
-                if (!scan) lines = pdfRows((await page.getTextContent()).items, view, layout)
+                const parts = scan ? [] : pdfParts((await page.getTextContent()).items, view)
+                lines = readingOrder(parts, layout)
                 await page.render({ canvasContext: ctx, viewport: view }).promise
+                lines = workedPage(lines, parts, ctx) || lines
                 page.cleanup()
             } else {
                 const bmp = await createImageBitmap(file)
@@ -76,7 +79,7 @@ export async function extract(file, images, pages, scan, layout, report) {
             }
             rows.push(
                 ...lines
-                    .filter((row) => !pageFurniture(row))
+                    .filter((row) => row.worked || !pageFurniture(row))
                     .map((row) => ({ ...row, page })),
             )
             canvas.width = canvas.height = 1
@@ -88,9 +91,27 @@ export async function extract(file, images, pages, scan, layout, report) {
 }
 
 export async function prepare(rows, key, chapter, images, pages, paper, keepImage) {
-    const questions = parseQuestions(rows, key, chapter)
+    // 逐题解析页已经按印刷位置分好区，不再将推导过程交给题号识别器。
+    const questions = []
+    let start = 0
+    for (const [i, row] of rows.entries()) {
+        if (!row.worked) continue
+        if (start < i) questions.push(...parseQuestions(rows.slice(start, i), key, chapter))
+        const { worked, page, region } = row
+        questions.push({
+            ...worked, chapter,
+            source: { rows: [], raw: row.text, num: row.num, hint: worked.type, regions: [{ ...region, page }] },
+        })
+        start = i + 1
+    }
+    if (start < rows.length) questions.push(...parseQuestions(rows.slice(start), key, chapter))
     const boxes = regions(questions)
     for (const q of questions) {
+        if (q.solutionImage) {
+            q.paper = paper || keepImage
+            q.images = q.paper ? [await cropSource(q.source.regions[0].page, q.source.regions[0])] : []
+            continue
+        }
         q.images = []
         function figure(value) {
             return value.replace(/【图(\d+)】/g, (token, i) => {

@@ -145,7 +145,7 @@ function filledOption(text, opts) {
     return null
 }
 
-function splitOptions(value) {
+export function splitOptions(value) {
     const tokens = []
     for (const match of value.matchAll(option)) {
         const letter = (match[1] || match[2] || match[3]).toUpperCase()
@@ -470,7 +470,8 @@ export function review(q) {
     }
     if (q.source?.conflict) return [1, '题内答案和答案表不一致']
     if (q.source?.ambiguous && !q.answer) return [1, '重号答案，需核对']
-    if (!q.answer) return [1, '缺少答案，可自评']
+    if (!q.answer && !q.answerImages?.length) return [1, '缺少答案，可自评']
+    if (q.solutionImage) return [1, '请核对题干与解析分界']
     if (q.paper) return [1, '请核对题图边界']
     if (q.ai) return [1, '请核对 AI 结果']
     if (q.type === 1 && q.answer.length === 1) return [1, '多选题仅有一个答案']

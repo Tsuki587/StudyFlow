@@ -1,6 +1,7 @@
 import { Grader } from './Tutor'
 import { Pad } from './Drawing'
-import { hasMath, MathText, Pictures } from './Documents'
+import { hasMath, MathText, Pictures, Solution } from './Documents'
+import { hasFormat } from './format'
 import { useEffect, useState, useRef } from 'react'
 import {
     Star,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react'
 import { Glass } from './Glass'
 import { Sheet, Tools } from './Ink'
-import { modes, progress, types, letters, correct, record, clock } from './model'
+import { modes, progress, types, letters, correct, manualAnswer, record, clock } from './model'
 
 // 选项打乱后按展示顺序转换答案，切换题目后仍沿用本次顺序。
 export function display(q, item, value) {
@@ -30,12 +31,15 @@ export function display(q, item, value) {
 function Choices({ q, item, locked, show, change }) {
     if (!q.opts.length) {
         return (
-            <textarea
-                placeholder={q.type === 3 ? '输入答案' : '输入答案或在草稿区手写作答'}
-                disabled={locked}
-                value={item.value}
-                onChange={(e) => change(e.target.value)}
-            />
+            <>
+                <textarea
+                    placeholder={q.type === 3 ? '输入答案' : '输入答案或在草稿区手写作答'}
+                    disabled={locked}
+                    value={item.value}
+                    onChange={(e) => change(e.target.value)}
+                />
+                {hasFormat(item.value) && <MathText text={item.value} full passive />}
+            </>
         )
     }
     function pick(v) {
@@ -52,7 +56,7 @@ function Choices({ q, item, locked, show, change }) {
         return (
             <button key={idx} disabled={locked} className={'option ' + style} onClick={() => pick(v)}>
                 <b>{letters[i]}</b>
-                {(!q.paper || q.type === 2) && <MathText text={q.opts[idx]} />}
+                {(!q.paper || q.type === 2) && <MathText text={q.opts[idx]} passive />}
             </button>
         )
     })
@@ -74,7 +78,7 @@ function useSwipe(run, enabled, step) {
         const panel = e.target.closest('.scroll')
         if (
             !panel ||
-            e.target.closest('textarea, input, select, canvas, button:not(.option), .katex-display')
+            e.target.closest('textarea, input, select, canvas, a, button:not(.option), .katex, .mathBlock, .tableScroll, pre')
         )
             return
 
@@ -133,6 +137,7 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
     const box = useRef()
     const item = run.items[run.at]
     const q = db.questions.find((x) => x.id === item.id)
+    const selfGrade = manualAnswer(q)
     // 切换只影响题面，不改题库、选项顺序或作答。题面批注始终对齐原图。
     const switchable = q.paper && [q.text, ...q.opts].some(hasMath) && !annotate && !item.note.length
     const formatted = switchable && typeset
@@ -207,7 +212,7 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
         save()
     }
     function submit() {
-        if (q.type >= 4 || !q.answer) {
+        if (selfGrade) {
             setReveal(run.at)
         } else {
             grade(correct(q, item.value))
@@ -341,14 +346,8 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                                         {log.ok ? '回答正确' : '回答错误 · 已加入错题本'}
                                     </h3>
                                 )}
-                                <b>
-                                    参考答案　
-                                    <MathText text={display(q, item, q.answer) || '待补充'} />
-                                </b>
+                                <Solution q={q} answer={display(q, item, q.answer)} />
                                 {q.ai && <small>AI 生成 · 请核对</small>}
-                                <p>
-                                    <MathText text={q.why || '暂无解析'} />
-                                </p>
                                 {!read && !exam && q.type >= 4 && (
                                     <Grader
                                         key={item.id}
@@ -409,8 +408,8 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                             </button>
                         )}
                         {!show && !exam && (
-                            <button className="primary" disabled={q.type < 4 && !item.value} onClick={submit}>
-                                {q.type >= 4 || !q.answer ? '查看答案' : '提交答案'}
+                            <button className="primary" disabled={!selfGrade && !item.value} onClick={submit}>
+                                {selfGrade ? '查看答案' : '提交答案'}
                             </button>
                         )}
                         {show && !log && !read && (

@@ -288,6 +288,14 @@ export function correct(q, value) {
     const norm = (s) => s.trim().toLowerCase().replaceAll(/\s/g, '')
     return norm(q.answer) === norm(value)
 }
+// 公式填空和主观题不按字符串判分，避免等价的 LaTeX 写法被误判。
+export function manualAnswer(q) {
+    return (
+        q.type >= 4 ||
+        !q.answer ||
+        (q.type === 3 && (!!q.answerImages?.length || /\$|\\\(|\\\[/.test(q.answer)))
+    )
+}
 export function record(run, item, ok) {
     return { ...item, run: run.id, time: Date.now(), ok }
 }

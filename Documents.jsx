@@ -2,42 +2,58 @@ import { readingOrder } from './layout'
 import { createWorker } from 'tesseract.js'
 import * as CFB from 'cfb'
 import { unzipSync, strFromU8 } from 'fflate'
-import katex from 'katex'
 import 'katex/dist/katex.min.css'
-import { useRef, useState } from 'react'
+import { memo, useRef, useState } from 'react'
+import { formatText } from './format'
+import { openExternal } from './updater'
+export { hasMath } from './format'
 
-export function hasMath(text) {
-    return /\$|\\\(|\\\[/.test(text)
-}
-
-// 公式输出限制为 KaTeX 支持的数学标记。普通题干和 AI 返回文本仍由 React 转义。
-// 兼容常用的 $...$、$$...$$、\(...\) 和 \[...\] 四种定界方式。
-export function MathText({ text }) {
-    return text.split(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\$[^$\n]+\$|\\\([\s\S]+?\\\))/).map((part, i) => {
-        if (i % 2 === 0) {
-            return part
-        }
-        const block = part.startsWith('$$') || part.startsWith('\\[')
-        const cut = part.startsWith('$$') ? 2 : part.startsWith('$') ? 1 : 2
-        const tex = part.slice(cut, -cut)
-        return (
-            <span
-                key={i}
-                dangerouslySetInnerHTML={{
-                    __html: katex.renderToString(tex, {
-                        displayMode: block,
-                        throwOnError: false,
-                        trust: false,
-                        maxSize: 20,
-                    }),
-                }}
-            />
-        )
-    })
-}
+// 保持原始文本和排版分离。考试计时和手写刷新不重新解析整道题的公式。
+export const MathText = memo(function MathText({ text, full = false, passive = false }) {
+    const Tag = full ? 'div' : 'span'
+    function visit(event) {
+        const link = event.target.closest('a[href]')
+        if (!link) return
+        event.preventDefault()
+        event.stopPropagation()
+        openExternal(link.href)
+    }
+    return (
+        <Tag
+            className={'studyText' + (full ? ' fullText' : '')}
+            onClick={visit}
+            dangerouslySetInnerHTML={{ __html: formatText(text, full, passive) }}
+        />
+    )
+})
 
 export function Pictures({ q }) {
     return q.images?.map((src, i) => <img key={i} className="figure" src={src} alt="题目配图" />)
+}
+
+// 答案、解答图与题图分开保存，刷题、记录和打印共用同一个揭晓视图。
+export function Solution({ q, answer = q.answer, preview = false }) {
+    return (
+        <div className="solution">
+            {!preview && (
+                <b>
+                    参考答案　
+                    {answer || !q.answerImages?.length ? <MathText text={answer || '待补充'} /> : null}
+                </b>
+            )}
+            {!!q.answerImages?.length && (
+                <div className="answerImages">
+                    {q.answerImages.map((src, i) => <img key={i} src={src} alt="原卷答案" />)}
+                </div>
+            )}
+            {q.solutionImage ? (
+                <>
+                    <small>原卷解析</small>
+                    <img className="solutionImage" src={q.solutionImage} alt="原卷解析" />
+                </>
+            ) : !preview && <MathText text={q.why || '暂无解析'} full />}
+        </div>
+    )
 }
 
 // Word 97–2003 正文流与 piece table 字段位置可对照 word-extractor 1.0.4

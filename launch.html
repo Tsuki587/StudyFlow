@@ -1,0 +1,81 @@
+<style>
+    #launch {
+        --sky: #f6f9ff;
+        --bloom: #daeaff;
+        --word: #172e54;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: radial-gradient(ellipse 65% 85% at 50% 43%, var(--bloom), transparent 76%), var(--sky);
+        color: var(--word);
+        font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+        #launch { --sky: #101928; --bloom: #162f5d; --word: #eef5ff }
+    }
+    #launch .intro {
+        text-align: center;
+        transform: translateY(-5%);
+    }
+    #launch svg { width: clamp(144px, 29vmin, 212px); height: auto; display: block; margin: auto }
+    #launch .word {
+        font-size: clamp(32px, 5.8vmin, 50px);
+        line-height: 1.12;
+        letter-spacing: -.055em;
+        font-weight: 750;
+    }
+    #launch .word span { color: #478afa }
+    @media (prefers-reduced-motion: no-preference) {
+        #launch .leaf, #launch .word {
+            animation: leafIn .58s cubic-bezier(.18,.78,.28,1.16) var(--wait, 0s) both;
+            transform-origin: center;
+        }
+        #launch .mark { animation: traceMark .34s ease-out .38s both; stroke-dasharray: 1 }
+        #launch .star {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: gleam .54s ease-in-out var(--wait) both;
+        }
+        #launch .intro { animation: liftBook 1.05s ease-out both }
+        @keyframes leafIn {
+            from { opacity: 0; transform: translateY(21px) scale(.86) rotate(var(--tilt,0deg)) }
+        }
+        @keyframes liftBook {
+            from { transform: translateY(3%) }
+            70% { transform: translateY(-7%) }
+        }
+        @keyframes traceMark { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+        @keyframes gleam {
+            from { transform: scale(0) rotate(-45deg); opacity: 0 }
+            55% { transform: scale(1.24); opacity: 1 }
+        }
+    }
+    @media print { #launch { display: none } }
+</style>
+<div id="launch" role="status" aria-label="正在打开 StudyFlow">
+    <div class="intro">
+        <svg viewBox="0 0 200 152" aria-hidden="true">
+            <defs>
+                <linearGradient id="cover" x1="0" y1="0" x2=".8" y2="1">
+                    <stop stop-color="#5ba7ff"/><stop offset="1" stop-color="#194ee3"/>
+                </linearGradient>
+                <radialGradient id="halo">
+                    <stop stop-color="#2864dd" stop-opacity=".24"/><stop offset="1" stop-color="#538af6" stop-opacity="0"/>
+                </radialGradient>
+            </defs>
+            <ellipse cx="100" cy="136" rx="69" ry="10" fill="url(#halo)"/>
+            <path class="leaf" style="--tilt:-12deg" fill="#91ceff" d="M44 65 100 40l56 25v37l-56 26-56-26Z"/>
+            <path class="leaf" style="--tilt:9deg;--wait:.1s" fill="#4c95fc" d="M44 53 100 28l56 25v36l-56 26-56-26Z"/>
+            <g class="leaf" style="--tilt:-5deg;--wait:.19s">
+                <path fill="url(#cover)" d="M44 40Q70 30 100 52Q130 30 156 40v33q-28-4-56 23Q72 69 44 73Z"/>
+                <path class="mark" fill="none" stroke="white" stroke-width="8" stroke-linejoin="round" pathLength="1" d="M67 54 100 69 133 54"/>
+            </g>
+            <path class="star" style="--wait:.37s" fill="#4abfcf" d="M155 5q1 12 12 13-11 1-12 13-1-12-12-13 11-1 12-13"/>
+            <path class="star" style="--wait:.46s" fill="#699fff" d="M30 76q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9"/>
+        </svg>
+        <div class="word" style="--wait:.25s">Study<span>Flow</span></div>
+    </div>
+</div>

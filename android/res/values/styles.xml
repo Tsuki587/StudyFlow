@@ -1,0 +1,6 @@
+<resources>
+    <color name="launch_sky">#f6f9ff</color>
+    <style name="StudyFlowTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_sky</item>
+    </style>
+</resources>

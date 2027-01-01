@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FileDown, Trash2, Printer } from 'lucide-react'
 import { Editor } from './Import'
 import { Sheet } from './Ink'
-import { MathText, Pictures } from './Documents'
+import { MathText, Pictures, Solution } from './Documents'
 import { exportFile, preserve } from './store'
 import { day, percent, days, progress, letters, newData } from './model'
 import { paths } from './folders'
@@ -140,24 +140,23 @@ export function PrintBook({ db, data }) {
             <div className="printBook">
                 {data.map((q, i) => {
                     const x = db.logs.findLast((x) => x.id === q.id)
+                    // 保留原卷图的题目直接打印版面，避免重复输出离散的 PDF 文字流。
+                    const scanned = q.paper && q.images?.length
                     return (
                         <section key={q.id}>
                             <h3>
-                                {i + 1}. <MathText text={q.text} />
+                                {i + 1}. {!scanned && <MathText text={q.text} />}
                             </h3>
                             <Pictures q={q} />
-                            {q.opts.map((opt, j) => (
-                                <div key={j}>
-                                    {letters[j]}. <MathText text={opt} />
-                                </div>
-                            ))}
+                            {!scanned &&
+                                q.opts.map((opt, j) => (
+                                    <div key={j}>
+                                        {letters[j]}. <MathText text={opt} />
+                                    </div>
+                                ))}
                             {answers && (
                                 <article>
-                                    参考答案　
-                                    <MathText text={q.answer} />
-                                    <p>
-                                        <MathText text={q.why} />
-                                    </p>
+                                    <Solution q={q} />
                                 </article>
                             )}
                             {ink && x?.note.length > 0 && (

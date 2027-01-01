@@ -167,24 +167,25 @@ export function readingOrder(fragments, layout) {
         }))
     })
 }
+export function pdfParts(items, view) {
+    return items
+        .filter((v) => v.str)
+        .map((part) => {
+            const [x, y] = view.convertToViewportPoint(part.transform[4], part.transform[5])
+            const h = part.height * view.scale
+            return {
+                text: part.str,
+                base: y / view.height,
+                x: x / view.width,
+                end: (x + part.width * view.scale) / view.width,
+                y: (y - h * 0.88) / view.height,
+                bottom: (y + h * 0.22) / view.height,
+            }
+        })
+}
+
 export function pdfRows(items, view, layout) {
-    return readingOrder(
-        items
-            .filter((v) => v.str)
-            .map((part) => {
-                const [x, y] = view.convertToViewportPoint(part.transform[4], part.transform[5])
-                const h = part.height * view.scale
-                return {
-                    text: part.str,
-                    base: y / view.height,
-                    x: x / view.width,
-                    end: (x + part.width * view.scale) / view.width,
-                    y: (y - h * 0.88) / view.height,
-                    bottom: (y + h * 0.22) / view.height,
-                }
-            }),
-        layout,
-    )
+    return readingOrder(pdfParts(items, view), layout)
 }
 
 // 一题可跨栏或跨页。下题题号或行首答案标记限定题图下界，给公式、插图留空间。

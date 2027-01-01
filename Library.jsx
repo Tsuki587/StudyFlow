@@ -2,7 +2,7 @@ import { Grader } from './Tutor'
 import { Insights } from './Organize'
 import { Shelf } from './Shelf'
 import { within } from './folders'
-import { MathText, Pictures } from './Documents'
+import { MathText, Pictures, Solution } from './Documents'
 import { useState } from 'react'
 import { ArrowRight, ChevronRight, FileUp, History, Plus } from 'lucide-react'
 import { Badge, Metrics } from './Home'
@@ -322,13 +322,7 @@ export function HistoryView({ db, logs, save }) {
                             你的答案　
                             <MathText text={display(q, x, x.value) || '未填写'} />
                         </p>
-                        <b>
-                            参考答案　
-                            <MathText text={display(q, x, q.answer) || '待补充'} />
-                        </b>
-                        <p>
-                            <MathText text={q.why} />
-                        </p>
+                        <Solution q={q} answer={display(q, x, q.answer)} />
                         {q.type >= 4 && (
                             <Grader
                                 key={x.run + '-' + x.id}

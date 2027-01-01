@@ -161,7 +161,9 @@ export function Assistant({ db, run, open }) {
             const content = await ask(model.id, [
                 {
                     role: 'system',
-                    content: '你是大学期末复习助教。用中文分步解释，公式用 $ 包围。以下是学习资料。\n' + info,
+                    content:
+                        '你是大学期末复习助教。用中文分步解释，使用 Markdown 标题、列表和表格组织内容。' +
+                        '行内公式用 $...$，独立公式用 $$...$$，代码使用带语言标记的围栏。以下是学习资料。\n' + info,
                 },
                 ...list,
             ])
@@ -189,11 +191,9 @@ export function Assistant({ db, run, open }) {
             </fieldset>
             {chat.length > 0 && <p>继续提问会将此前的对话一并发送给当前选中的模型。</p>}
             {chat.map((m, i) => (
-                <article key={i}>
-                    <b>{m.role === 'user' ? '我' : 'AI'}</b>
-                    <div>
-                        <MathText text={m.content} />
-                    </div>
+                <article key={i} className={'chatMessage ' + m.role}>
+                    <b className="speaker">{m.role === 'user' ? '我' : 'AI'}</b>
+                    <MathText text={m.content} full={m.role === 'assistant'} />
                 </article>
             ))}
             <div className="line wrap">
