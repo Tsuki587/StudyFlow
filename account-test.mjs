@@ -100,7 +100,7 @@ try{
     await click('设置')
     await click('AI 讲解')
     assert.equal(await label('模型名称').inputValue(),'Qwen/Qwen3-8B')
-    assert.equal(await label('API 密钥').inputValue(),'')
+    assert.equal(await label('API 密钥').inputValue(),'test-account-key')
     await click('个人中心')
     await nav('退出登录')
     await local('test-pass-1',true)

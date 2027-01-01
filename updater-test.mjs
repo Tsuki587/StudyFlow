@@ -119,7 +119,7 @@ try {
         window.StudyDevice = {
             immersive() {},
             appVersion() {
-                return JSON.stringify({ versionName: '0.7.0', versionCode: 14 })
+                return JSON.stringify({ versionName: '0.7.0', versionCode: 16 })
             },
             request(id, url) {
                 if (url === 'https://gitee.com/api/v5/repos/uscguobin/study-flow/releases/latest') {
@@ -200,7 +200,7 @@ try {
     await page.goto(pathToFileURL(resolve('dist/StudyFlow.html')).href)
     await page.getByRole('button', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '应用更新', exact: true }).click()
-    await page.getByText('v0.7.0 (14)', { exact: true }).waitFor()
+    await page.getByText('v0.7.0 (16)', { exact: true }).waitFor()
     await page.getByRole('button', { name: '检查更新', exact: true }).click()
     await page.getByRole('dialog').waitFor()
     await page.getByText('v0.7.0 → v0.7.1', { exact: true }).waitFor()

@@ -38,7 +38,7 @@ function storageKey() {
     return 'studyflow.ai.' + (sessionStorage.getItem('study.account') || 'guest')
 }
 
-// 旧版单模型在本次会话中仍可用，第一次保存时再拆分为本机配置和会话密钥。
+// 旧版单模型在本次会话中仍可用；保存时把模型配置和密钥都保存到当前账号的本机存储。
 export function loadAI() {
     const saved = JSON.parse(localStorage.getItem(storageKey()))
     const session = config()
@@ -51,14 +51,13 @@ export function loadAI() {
         return { profiles, routes: {} }
     }
     for (const p of saved.profiles) {
-        const key = session.keys?.[p.id]
+        const key = saved.keys?.[p.id] || session.keys?.[p.id]
         p.token = key?.endpoint === p.endpoint ? key.token : ''
     }
-    return saved
+    return { profiles: saved.profiles, routes: saved.routes }
 }
 
-// 按真实发送地址绑定密钥，切换账号时由 accounts.js 清除 study.services。
-// 自定义地址也不能通过查询参数把密钥写入长期存储。
+// 按真实发送地址绑定密钥，随账号保存在本机；题库备份/同步不包含这份配置。
 export function saveAI({ profiles, routes }) {
     const { dav, user, password, auto } = config()
     const keys = {}
@@ -71,8 +70,8 @@ export function saveAI({ profiles, routes }) {
         keys[p.id] = { endpoint: p.endpoint, token: token.trim() }
         return p
     })
-    localStorage.setItem(storageKey(), JSON.stringify({ profiles: models, routes }))
-    sessionStorage.setItem('study.services', JSON.stringify({ dav, user, password, auto, keys }))
+    localStorage.setItem(storageKey(), JSON.stringify({ profiles: models, routes, keys }))
+    sessionStorage.setItem('study.services', JSON.stringify({ dav, user, password, auto }))
 }
 
 // 任务未单独指定时跟随默认项，临时选择只影响当前弹窗。
@@ -115,7 +114,7 @@ export function forgetUsage(p) {
 async function complete(p, messages) {
     if (!p?.endpoint || !p.model) throw Error('请先到「设置 → AI 讲解」配置模型。')
     if (!p.token && p.provider !== '自定义')
-        throw Error('请先为 ' + labelOf(p) + ' 填写本次会话的 API 密钥。')
+        throw Error('请先为 ' + labelOf(p) + ' 填写 API 密钥。')
     const auth = p.token ? 'Bearer ' + p.token : ''
     return request(p.endpoint, 'POST', auth, JSON.stringify({ model: p.model, messages }), '')
 }
