@@ -178,7 +178,7 @@ function Editor({ p, edit }) {
                         type="password"
                         autoComplete="off"
                         value={p.token}
-                        placeholder="本次会话有效"
+                        placeholder="保存在本机"
                         onChange={(e) => edit({ token: e.target.value })}
                     />
                 </label>
@@ -249,7 +249,7 @@ export function Models() {
                 </button>
             </div>
             <section className="panel stack">
-                <p>模型配置保存在本机，密钥仅本次会话有效。主动调用时会发送相关文字，服务商可能收费。</p>
+                <p>模型配置和 API 密钥保存在本机，不进入题库备份或同步。主动调用时会发送相关文字，服务商可能收费。</p>
                 {p ? (
                     <>
                         <div className="line">
