@@ -129,4 +129,69 @@ assert.deepEqual(
 )
 assert.equal(regions(paper).get(paper[1])[0].x, 0.49)
 assert.deepEqual(makeRun([{ ...sample[1], paper: true, id: 1 }], 0, { mix: true }).items[0].order, [0, 1, 2])
-console.log('题型分区、答案表、重复题号、跨行小题、混排与双栏裁剪测试通过')
+
+// 单栏试卷的一行被 PDF 拆成左右片段时，不能因为右半片段以“(1)”开头就误判为双栏。
+const single = readingOrder(
+    [
+        { text: '24. 已知图7所示电路中，A为理想运放，', x: 0.08, end: 0.48, y: 0.1, bottom: 0.13 },
+        { text: '(1)欲满足正弦波振荡的相位平衡条件，', x: 0.47, end: 0.8, y: 0.1, bottom: 0.13 },
+        { text: '(1)第二行继续', x: 0.55, end: 0.8, y: 0.2, bottom: 0.23 },
+    ],
+    0,
+)
+assert.equal(single.length, 2)
+assert.match(single[0].text, /\(1\)欲满足/)
+
+// 页面左栏标签、不同题型和“分析在前、答案在后”的真实试卷格式。
+const messy = parseQuestions(
+    [
+        '一、判断题',
+        '1、判断题题干。',
+        '阅卷人 二、选择题：(每小题2分)',
+        '学院 12、选择题干？',
+        'A. 甲 B. 乙 C. 丙 D. 丁',
+        '答案：B',
+        '得分 三、简答题。（共2小题）',
+        '21. 简答题干',
+        '分析：推导过程',
+        '答案：结论',
+    ].join('\n'),
+    '',
+    '试卷',
+)
+assert.deepEqual(
+    messy.map((q) => [q.source.num, q.type, q.answer]),
+    [
+        [1, 2, ''],
+        [12, 0, 'B'],
+        [21, 4, '结论'],
+    ],
+)
+assert.equal(messy[2].why, '推导过程')
+assert.equal(messy[2].text, '简答题干')
+
+// 括号里直接写入选项原文的答案，例如“世界的统一性在于（物质性）”。
+const filled = parseQuestions(
+    '1. 马克思主义认为世界的统一性在于（物质性）。\nA. 实践性\nB. 物质性\nC. 运动性\nD. 发展性',
+    '',
+    '马原',
+)
+assert.equal(filled[0].answer, 'B')
+assert.equal(filled[0].text, '马克思主义认为世界的统一性在于（　）。')
+
+// 行首“10 分）”属于上一题的分数，不是第 10 题；独立的版式行也不进入题干。
+const score = parseQuestions(
+    ['四、计算题', '26. 计算题题干', '(1)小问', '10 分）', '考号', '（ ）'].join('\n'),
+    '',
+    '试卷',
+)
+assert.equal(score.length, 1)
+assert.equal(score[0].source.num, 26)
+assert.ok(!score[0].text.includes('考号'))
+assert.match(score[0].text, /10 分/)
+
+const reversed = parseQuestions('1. 题干\n分析：过程\n答案：结论', '', '试卷')[0]
+assert.equal(reversed.answer, '结论')
+assert.equal(reversed.why, '过程')
+
+console.log('题型分区、答案表、重复题号、跨行小题、混排、单栏防误判、公式答案与双栏裁剪测试通过')

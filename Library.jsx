@@ -307,9 +307,15 @@ export function HistoryView({ db, logs, save }) {
                             <MathText text={q.text} />
                         </h3>
                         <Pictures q={q} />
-                        <p>你的答案　{display(q, x, x.value) || '未填写'}</p>
-                        <b>参考答案　{display(q, x, q.answer) || '待补充'}</b>
-                        <p>{q.why}</p>
+                        <p>
+                            你的答案　<MathText text={display(q, x, x.value) || '未填写'} />
+                        </p>
+                        <b>
+                            参考答案　<MathText text={display(q, x, q.answer) || '待补充'} />
+                        </b>
+                        <p>
+                            <MathText text={q.why} />
+                        </p>
                         {(q.type >= 3 || !q.answer) && (
                             <button
                                 className="soft"

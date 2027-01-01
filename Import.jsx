@@ -2,7 +2,7 @@ import { valid } from './store'
 import { generate } from './Services'
 import { useModel } from './Models'
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
-import { MathText, Pictures, Crop } from './Documents'
+import { MathText, Pictures, Crop, hasMath } from './Documents'
 import { types } from './model'
 import { FileUp, Plus, Trash2 } from 'lucide-react'
 import { Glass } from './Glass'
@@ -42,7 +42,7 @@ export function Editor({ q, edit, remove, pages = [] }) {
                 )}
             </div>
             <textarea value={q.text} placeholder="题干" onChange={(e) => edit({ text: e.target.value })} />
-            {q.text.includes('$') && (
+            {hasMath(q.text) && (
                 <div>
                     <MathText text={q.text} />
                 </div>
@@ -68,6 +68,15 @@ export function Editor({ q, edit, remove, pages = [] }) {
                     onChange={(e) => edit({ opts: e.target.value.split('\n') })}
                 />
             )}
+            {q.type < 2 && q.opts.some((option) => hasMath(option)) && (
+                <div>
+                    {q.opts.map((option, i) => (
+                        <div key={i}>
+                            <b>{String.fromCharCode(65 + i)}.</b> <MathText text={option} />
+                        </div>
+                    ))}
+                </div>
+            )}
             <input
                 value={q.answer}
                 placeholder="参考答案，选择题填字母，留空则自评"
@@ -82,7 +91,17 @@ export function Editor({ q, edit, remove, pages = [] }) {
                     })
                 }
             />
+            {hasMath(q.answer) && (
+                <div>
+                    <MathText text={q.answer} />
+                </div>
+            )}
             <textarea value={q.why} placeholder="解析" onChange={(e) => edit({ why: e.target.value })} />
+            {hasMath(q.why) && (
+                <div>
+                    <MathText text={q.why} />
+                </div>
+            )}
         </section>
     )
 }
@@ -190,6 +209,7 @@ export function Importer({ db, save, open, path }) {
     const [busy, setBusy] = useState(false)
     const [mode, chooseMode] = useState(0)
     const [scan, setScan] = useState(false)
+    const [keepImage, setKeepImage] = useState(true)
     const [layout, setLayout] = useState(0)
     const [pages, setPages] = useState([])
     const [filter, filterBy] = useState(0)
@@ -283,6 +303,7 @@ export function Importer({ db, save, open, path }) {
                 images,
                 previews,
                 mode === 3,
+                keepImage,
             )
             bank.push(...questions)
             all.push(...previews)
@@ -489,6 +510,14 @@ export function Importer({ db, save, open, path }) {
                     <label className="line">
                         <input type="checkbox" checked={scan} onChange={() => setScan(!scan)} />对 PDF
                         每一页使用 OCR
+                    </label>
+                    <label className="line">
+                        <input
+                            type="checkbox"
+                            checked={keepImage}
+                            onChange={() => setKeepImage(!keepImage)}
+                        />
+                        公式/带图题保留原页
                     </label>
                 </div>
                 <details>

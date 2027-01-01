@@ -4,12 +4,19 @@ export function readingOrder(fragments, layout) {
     const items = fragments.filter((v) => v.text.trim())
     // PDF 浮点坐标可能略小于正中线，使用同一条边界进行排序和裁剪。
     const split = 0.5 - 1e-5
+    // 单栏试卷的一行经常被 PDF 拆成多个文字片段，其中一些片段会跨过页面中线。
+    // 这种连续正文跨线时不能再按左右两栏切开，否则同一行会被分到两栏后互相错位。
+    // 通栏标题通常很宽，宽度超过 0.35 的片段不参与这个判断。
+    const bodyCrossesCenter = items.some(
+        (v) => v.x < split && v.end > 0.5 + 0.04 && v.end - v.x < 0.35,
+    )
     const left = items.filter((v) => v.x < split)
     const right = items.filter((v) => v.x >= split)
     const starts = (column) => column.filter((v) => startsQuestion.test(v.text.trim()))
     const two =
         layout === 2 ||
         (layout === 0 &&
+            !bodyCrossesCenter &&
             starts(left).length > 0 &&
             starts(right).some((v) => v.x < 0.67) &&
             !left.some((v) => v.end > 0.53 && startsQuestion.test(v.text)))

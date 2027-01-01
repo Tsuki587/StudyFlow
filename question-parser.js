@@ -18,9 +18,9 @@ const header = new RegExp(
 )
 const inlineType = new RegExp('^(?:[【[(](' + labels + ')[】\\])]|(' + labels + ')[：:])\\s*')
 const number =
-    /^(?:第\s*(\d+)\s*题[.:、：]?|[【\[(](\d+)[】\])][.、]?|(\d+)\s*(?:[、):：]|[.。](?!\d)|(?=\s+[\u4e00-\u9fff])))\s*/
+    /^(?:第\s*(\d+)\s*题[.:、：]?|[【\[(](\d+)[】\])][.、]?|(\d+)\s*(?:[、):：]|[.。](?!\d)|(?=\s+(?!分(?:[）)]|$))[\u4e00-\u9fff])))\s*/
 const solution =
-    /(?:[【\[(]\s*(?:正确答案|参考答案|标准答案|正确选项|答案|答)\s*[】\])]\s*[:：]?|(?:正确答案|参考答案|标准答案|正确选项|答案|答)\s*[:：]|(?:^|\n)(?:参考答案|正确答案|答案)\s*[:：]?(?=\s|[A-H√×]|$))\s*/
+    /(?:[【\[(]\s*(?:正确答案|参考答案|标准答案|正确选项|答案|答)\s*[】\])]\s*[:：]?|(?:正确答案|参考答案|标准答案|正确选项|答案)\s*[:：]|(?:^|[\s\n])答\s*[:：]|(?:^|\n)(?:参考答案|正确答案|答案)\s*[:：]?(?=\s|[A-H√×]|$))\s*/
 const explanation =
     /(?:[【\[(]\s*(?:答案解析|试题解析|解析|解题思路|分析|详解)\s*[】\])]\s*[:：]?|(?:答案解析|试题解析|解析|解题思路|分析|详解)\s*[:：]|(?:^|\n)解析(?=\s))\s*/
 const keyHeading =
@@ -35,36 +35,112 @@ function normalize(text) {
         .replace(/[（]/g, '(')
         .replace(/[）]/g, ')')
         .replace(/．/g, '.')
-        .replace(/[\u200b\ufeff]/g, '')
+        .replace(/[\u200b\ufeff\uf0a7\uf0b7]/g, '')
+        .replace(/^[•▪◦●○■□➢➤]\s*/, '')
         .replace(/[ \u00a0\u3000\t]+/g, ' ')
         .trim()
 }
 
+// PDF 试卷常在左边缘把“得分/阅卷人/学院”等栏目标签和题目拼进同一行；
+// 只在这些标签后面跟着空格时去掉，避免改动题干里正常出现的“学院”。
+function cleanMargin(line) {
+    let out = line
+    for (;;) {
+        const next = out.replace(
+            /^(?:姓名|考号|专业|学院|班级|学号|得分|阅卷人|阅卷|装订线|密封线|座位号|考场|总分|统分签字)\s+/,
+            '',
+        )
+        if (next === out) return out
+        out = next
+    }
+}
+
+// 这些行是试卷版式而不是题目内容。单字“人/线/分”来自扫描或 PDF 把“阅卷人/装订线/得分”拆开的情况。
+const pageArtifact =
+    /^(?:姓名|考号|专业|学院|班级|学号|得分|阅卷人|阅卷|装订线|密封线|座位号|考场|总分|统分签字|人|线|分|第?\s*\d+\s*页(?:\s*[\/／]?\s*共\s*\d+\s*页)?)$/
+const pageLine = /^[…\.·\s\-—装订密封线]+$/
+
 function heading(line) {
     const match = line.match(header)
-    if (!match) return null
-    const tail = match[2].trim()
-    if (number.test(line) && (tail.startsWith(':') || tail.startsWith('：') || /^\([对错√×A-H]\)/.test(tail)))
-        return null
-    if (tail && !/^(?:[(:：，,、]|共|每题|每小题|本题|本大题|\d+\s*题)/.test(tail)) return null
-    return typeIndex.get(match[1])
+    if (match) {
+        const tail = match[2].trim()
+        if (number.test(line) && (tail.startsWith(':') || tail.startsWith('：') || /^\([对错√×A-H]\)/.test(tail)))
+            return null
+        if (tail && !/^(?:[(:：，,、。]|共|每题|每小题|本题|本大题|\d+\s*题)/.test(tail)) return null
+        return typeIndex.get(match[1])
+    }
+    // “四、推导、计算问答题（共5小题）”这类复合标题不是某个固定别名。
+    // 只在带中文大序号的行里查找题型名，并继续要求标题后的内容像分数说明。
+    const composite = line.match(/^第?[一二三四五六七八九十百]+(?:大题|部分)?[、.．:：)\s]+([^（(：:。]{1,24})/)
+    if (!composite) return null
+    const label = composite[1]
+    let name = ''
+    for (const candidate of typeIndex.keys()) {
+        if (candidate.length > name.length && label.includes(candidate)) name = candidate
+    }
+    if (!name) return null
+    const tail = line.slice(composite[0].length).trim()
+    if (tail && !/^(?:[(:：，,、。]|共|每题|每小题|本题|本大题|\d+\s*题)/.test(tail)) return null
+    return typeIndex.get(name)
 }
 
 function fields(value) {
     value = value.replace(/(?:^|\n)我的答案[：:].*?(?=正确答案|\n|$)/g, '\n')
+    const trim = (s) => s.replace(/^[:：]\s*/, '').trim()
+    const answer = solution.exec(value)
     const why = explanation.exec(value)
-    const before = why ? value.slice(0, why.index) : value
-    const answer = solution.exec(before)
-    return {
-        question: (answer ? before.slice(0, answer.index) : before).trim(),
-        answer: answer
-            ? before
-                  .slice(answer.index + answer[0].length)
-                  .trim()
-                  .replace(/^[:：]\s*/, '')
-            : '',
-        why: why ? value.slice(why.index + why[0].length).trim() : '',
+    const marks = [
+        answer && { kind: 'answer', match: answer },
+        why && { kind: 'why', match: why },
+    ]
+        .filter(Boolean)
+        .sort((a, b) => a.match.index - b.match.index)
+    if (!marks.length) return { question: value.trim(), answer: '', why: '' }
+    const first = marks[0]
+    const second = marks[1]
+    const question = value.slice(0, first.match.index).trim()
+    if (!second) {
+        const rest = trim(value.slice(first.match.index + first.match[0].length))
+        return first.kind === 'answer'
+            ? { question, answer: rest, why: '' }
+            : { question, answer: '', why: rest }
     }
+    const between = trim(value.slice(first.match.index + first.match[0].length, second.match.index))
+    const rest = trim(value.slice(second.match.index + second.match[0].length))
+    return first.kind === 'answer'
+        ? { question, answer: between, why: rest }
+        : { question, answer: rest, why: between }
+}
+
+function filledOption(text, opts) {
+    for (const match of text.matchAll(/\(([^()]{1,120})\)/g)) {
+        const inside = match[1].trim()
+        if (!inside) continue
+        const whole = opts.findIndex((option) => option && compact(option) === compact(inside))
+        let picked = whole >= 0 ? [whole] : []
+        if (!picked.length) {
+            const parts = inside
+                .split(/[、,，;；和及]/)
+                .map((value) => value.trim())
+                .filter(Boolean)
+            if (parts.length > 1) {
+                const indices = parts.map((part) =>
+                    opts.findIndex((option) => option && compact(option) === compact(part)),
+                )
+                if (indices.every((index) => index >= 0) && new Set(indices).size === indices.length) picked = indices
+            }
+        }
+        if (!picked.length) continue
+        const letters = picked
+            .map((index) => String.fromCharCode(65 + index))
+            .sort()
+            .join('')
+        return {
+            text: text.slice(0, match.index) + '（　）' + text.slice(match.index + match[0].length),
+            answer: letters,
+        }
+    }
+    return null
 }
 
 function splitOptions(value) {
@@ -109,6 +185,11 @@ function asQuestion(block, reference, chapter) {
     if (marked && (opts.length || hint === 2 || yes.test(marked[1]) || no.test(marked[1]))) {
         answer = answer || marked[1]
         text = text.replace(marked[0], '（　）')
+    }
+    const filled = opts.length ? filledOption(text, opts) : null
+    if (filled) {
+        answer = answer || filled.answer
+        text = filled.text
     }
     let type = hint
     const flag = compact(answer)
@@ -205,7 +286,10 @@ function answerIndex(text) {
         current = { hint, num: Number(num), value }
         entries.push(current)
     }
-    for (let line of text.split(/\r?\n/).map(normalize).filter(Boolean)) {
+    for (let line of text
+        .split(/\r?\n/)
+        .map((value) => cleanMargin(normalize(value)))
+        .filter((value) => value && !pageArtifact.test(value) && !pageLine.test(value))) {
         if (keyHeading.test(line)) continue
         const section = heading(line)
         if (section !== null) {
@@ -255,9 +339,12 @@ export function parseQuestions(input, key = '', chapter = '导入练习') {
         .flatMap((row) => {
             // 带有独立题型标签的同一行先切开，不能用小数点或年份猜测题界。
             const parts = row.text.split(/(?<=\S)[ \t]+(?=\d+[.、．]\s*[【\[][^】\]]{1,8}题[】\]])/)
-            return parts.map((original) => ({ ...row, original, text: normalize(original) }))
+            return parts.map((original) => {
+                const clean = cleanMargin(original)
+                return { ...row, original: clean, text: normalize(clean) }
+            })
         })
-        .filter((row) => row.text)
+        .filter((row) => row.text && !pageArtifact.test(row.text) && !pageLine.test(row.text))
     const start = rows.findIndex(
         (r, i) =>
             (keyHeading.test(r.text) &&

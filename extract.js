@@ -12,6 +12,24 @@ class Maps {
     }
 }
 const fromText = (text) => text.split(/\r\n?|\n/).map((text) => ({ text }))
+const pageNumber = /^[-— ]*第?\s*\d+\s*页(?:\s*[\/／]?\s*共\s*\d+\s*页)?[-— ]*$/
+const sectionHeading =
+    /(?:^|\s)[一二三四五六七八九十百]+\s*[、.．:：]?\s*(?:单项|多项|选择|判断|填空|简答|问答|论述|计算|名词|材料|案例|综合|应用|推导)/
+const formHeader = /(?:姓名|学号|班级|得分|考号|专业|学院|阅卷人|统分|装订线|密封线|题号|总分)/
+const titleHeader = /(?:试卷|测试|满分|共\s*\d+\s*题|每题\s*\d+\s*分|第\s*\d+\s*页|考试时间|考试日期|课程)/
+
+// PDF 每页顶部/底部的表头、得分栏和页脚在文字坐标里会和正文混在一起。
+// 页脚和表头只按页面边缘判断；带题型大序号的标题行永远保留。
+function pageFurniture(row) {
+    const text = row.text.trim()
+    if (!text || pageNumber.test(text)) return true
+    if (row.y == null) return false
+    if (row.y > 0.94) return true
+    if (sectionHeading.test(text)) return false
+    if (row.y < 0.12 && formHeader.test(text)) return true
+    return row.y < 0.08 && titleHeader.test(text)
+}
+
 export async function extract(file, images, pages, scan, layout, report) {
     const isImage = file.type.startsWith('image/') || /\.(png|jpg|jpeg|webp)$/i.test(file.name)
     const bytes = isImage ? null : new Uint8Array(await file.arrayBuffer())
@@ -57,7 +75,7 @@ export async function extract(file, images, pages, scan, layout, report) {
             }
             rows.push(
                 ...lines
-                    .filter((r) => !/^[-— ]*第?\s*\d+\s*页(?:\s*共\s*\d+\s*页)?[-— ]*$/.test(r.text.trim()))
+                    .filter((row) => !pageFurniture(row))
                     .map((row) => ({ ...row, page })),
             )
             canvas.width = canvas.height = 1
@@ -68,9 +86,13 @@ export async function extract(file, images, pages, scan, layout, report) {
     return rows
 }
 
-export async function prepare(rows, key, chapter, images, pages, paper) {
+export async function prepare(rows, key, chapter, images, pages, paper, keepImage) {
     const questions = parseQuestions(rows, key, chapter)
     const boxes = regions(questions)
+    // PDF 的文字层会把积分上下限、分式、上下标拆成零散片段，无法可靠还原公式排版。
+    // 带公式或图形的题直接保留原页截图，练习时显示图片；纯文字题仍保留可编辑文本。
+    const mathLike =
+        /[=<>≤≥≠≈±×÷−+\/√∫∮∑∏∞∂∇^_$]|图\s*(?:\d+|[一二三四五六七八九十]+)|如图|见图|电路|波形/
     for (const q of questions) {
         q.images = []
         function figure(value) {
@@ -91,6 +113,18 @@ export async function prepare(rows, key, chapter, images, pages, paper) {
             q.paper = true
         }
         if (!q.text && q.images.length) q.text = '请参照附图作答'
+        if (
+            !paper &&
+            keepImage &&
+            q.source.regions.length &&
+            q.source.rows.some((row) => row.page) &&
+            (q.source.rows.some((row) => row.ocr) ||
+                mathLike.test([q.text, ...q.opts, q.why].join('\n')))
+        ) {
+            q.images = []
+            for (const part of q.source.regions) q.images.push(await cropSource(part.page, part))
+            q.paper = true
+        }
     }
     // 识别不到题号的整页也可以直接框选作答区域。
     if (!questions.length) {

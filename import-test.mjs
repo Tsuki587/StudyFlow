@@ -32,12 +32,23 @@ const shot = async (name) => {
     await page.screenshot({ path: 'preview/' + name + '.png' })
 }
 const close = () => page.getByTitle('关闭', { exact: true }).click()
-const para = (str, id) =>
+const para = (str, id, extra = '') =>
     '<w:p>' +
     (id ? '<w:pPr><w:numPr><w:numId w:val="' + id + '"/></w:numPr></w:pPr>' : '') +
     '<w:r><w:t>' +
     str +
-    '</w:t></w:r></w:p>'
+    '</w:t></w:r>' +
+    extra +
+    '</w:p>'
+const integral =
+    '<m:oMath><m:nary><m:naryPr><m:chr m:val="∫"/></m:naryPr>' +
+    '<m:sub><m:r><m:t>0</m:t></m:r></m:sub><m:sup><m:r><m:t>1</m:t></m:r></m:sup>' +
+    '<m:e><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup>' +
+    '<m:r><m:t>dx</m:t></m:r></m:e></m:nary></m:oMath>'
+const fraction =
+    '<m:oMath><m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr>' +
+    '<m:e><m:f><m:num><m:r><m:t>a</m:t></m:r></m:num>' +
+    '<m:den><m:r><m:t>b</m:t></m:r></m:den></m:f></m:e></m:d></m:oMath>'
 const row = (values) => '<w:tr>' + values.map((v) => '<w:tc>' + para(v) + '</w:tc>').join('') + '</w:tr>'
 const word = zipSync({
     'word/numbering.xml': strToU8(
@@ -51,13 +62,13 @@ const word = zipSync({
             '</w:numbering>',
     ),
     'word/document.xml': strToU8(
-        '<w:document xmlns:w="test"><w:body>' +
+        '<w:document xmlns:w="test" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>' +
             para('一、单项选择题') +
-            para('以下哪种结构遵循后进先出？', 1) +
+            para('以下哪种结构遵循后进先出？', 1, integral) +
             para('队列', 2) +
             para('栈', 2) +
             para('散列表', 2) +
-            para('大顶堆的根节点存放哪个元素？', 1) +
+            para('大顶堆的根节点存放哪个元素？', 1, fraction) +
             para('A. 最大值 B. 最小值') +
             para('参考答案') +
             '<w:tbl>' +
@@ -95,6 +106,9 @@ try {
     await upload('练习.docx', word, 2)
     assert.equal(await answer(), 'B')
     assert.equal(await opts(), '队列\n栈\n散列表')
+    assert.match(await field('题干').inputValue(), /\\int_\{0\}\^\{1\}/)
+    assert.ok((await page.locator('.edit .katex').count()) > 0)
+    assert.equal(await page.locator('.edit .katex-error').count(), 0)
     await shot('import-review')
     await click('下一题')
     assert.equal(await answer(), 'A')
@@ -145,6 +159,27 @@ try {
     assert.equal(await answer(), '')
     await click('撤销上次批改')
     assert.equal(await field('题干').inputValue(), '甲')
+
+    // 公式 PDF 在默认的文字识别模式下也要自动保留原页题图，避免积分上下标被拆散。
+    const formulaPage = await browser.newPage()
+    await formulaPage.setContent(
+        '<div style="font:20px/2 Arial;margin:64px">1. 计算积分 ∫<sub>0</sub><sup>1</sup> x<sup>2</sup> dx<br>A. 1<br>B. 2</div>',
+    )
+    const formulaPdf = await formulaPage.pdf()
+    await formulaPage.close()
+    const formulaView = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    formulaView.setDefaultTimeout(10000)
+    await formulaView.goto(url)
+    await formulaView.getByRole('button', { name: '我的题库' }).click()
+    await formulaView.getByRole('button', { name: '导入题库' }).click()
+    await formulaView.getByPlaceholder('选择或输入科目').fill('公式')
+    await formulaView
+        .locator('input[multiple]')
+        .setInputFiles({ name: '公式.pdf', mimeType: 'application/pdf', buffer: formulaPdf })
+    await formulaView.getByText('确认导入 1 题', { exact: true }).waitFor()
+    await formulaView.locator('.compare img.figure').first().waitFor()
+    assert.equal(await formulaView.locator('.compare input[type=checkbox]').last().isChecked(), true)
+    await formulaView.close()
     console.log('Word 编号、答案表、双栏 PDF、原卷判分与自配 AI 的乱序响应和撤销通过')
 } catch (e) {
     console.log((await page.locator('body').innerText()).slice(-550))

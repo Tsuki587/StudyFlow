@@ -6,14 +6,20 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { useRef, useState } from 'react'
 
+export function hasMath(text) {
+    return /\$|\\\(|\\\[/.test(text)
+}
+
 // 公式输出限制为 KaTeX 支持的数学标记。普通题干和 AI 返回文本仍由 React 转义。
+// 兼容常用的 $...$、$$...$$、\(...\) 和 \[...\] 四种定界方式。
 export function MathText({ text }) {
-    return text.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+\$)/).map((part, i) => {
+    return text.split(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\$[^$\n]+\$|\\\([\s\S]+?\\\))/).map((part, i) => {
         if (i % 2 === 0) {
             return part
         }
-        const block = part.startsWith('$$')
-        const tex = part.slice(block ? 2 : 1, block ? -2 : -1)
+        const block = part.startsWith('$$') || part.startsWith('\\[')
+        const cut = part.startsWith('$$') ? 2 : part.startsWith('$') ? 1 : 2
+        const tex = part.slice(cut, -cut)
         return (
             <span
                 key={i}
@@ -67,28 +73,239 @@ export function binaryWord(bytes) {
         .replace(/[\0-\x08]/g, '')
 }
 
-// 把 DOCX 常用 OMML 分式、根式和上下标转换为可在预览里修改的 LaTeX。
+// Word 的公式在 DOCX 里是 OMML。以下只做结构转换，不做 OCR 猜测；
+// 常见的分式、根式、上下标、求和/积分、定界符、函数、矩阵和方程组都保留原结构。
+const ommlOperators = {
+    '∑': '\\sum',
+    '∏': '\\prod',
+    '∐': '\\coprod',
+    '∫': '\\int',
+    '∬': '\\iint',
+    '∭': '\\iiint',
+    '∮': '\\oint',
+    '∯': '\\oiint',
+    '⋃': '\\bigcup',
+    '⋂': '\\bigcap',
+    '⨁': '\\bigoplus',
+    '⨂': '\\bigotimes',
+}
+const ommlFunctions = {
+    lim: '\\lim',
+    max: '\\max',
+    min: '\\min',
+    sup: '\\sup',
+    inf: '\\inf',
+    det: '\\det',
+    gcd: '\\gcd',
+    ker: '\\ker',
+    deg: '\\deg',
+    dim: '\\dim',
+    exp: '\\exp',
+    ln: '\\ln',
+    lg: '\\lg',
+    log: '\\log',
+    sin: '\\sin',
+    cos: '\\cos',
+    tan: '\\tan',
+    cot: '\\cot',
+    sec: '\\sec',
+    csc: '\\csc',
+    arcsin: '\\arcsin',
+    arccos: '\\arccos',
+    arctan: '\\arctan',
+    sinh: '\\sinh',
+    cosh: '\\cosh',
+    tanh: '\\tanh',
+    coth: '\\coth',
+    Pr: '\\Pr',
+    mod: '\\bmod',
+}
+const ommlAccents = {
+    '\u0302': '\\hat',
+    '^': '\\hat',
+    '\u0303': '\\tilde',
+    '~': '\\tilde',
+    '\u0304': '\\bar',
+    '\u0305': '\\bar',
+    '\u00af': '\\bar',
+    '\u0307': '\\dot',
+    '\u0308': '\\ddot',
+    '\u20d7': '\\vec',
+    '\u2192': '\\vec',
+    '\u20d6': '\\overleftarrow',
+    '\u20e1': '\\overleftrightarrow',
+    '\u030c': '\\check',
+    '\u0301': '\\acute',
+    '\u0300': '\\grave',
+    '\u0332': '\\underline',
+}
+const ommlDelimiters = {
+    '': '.',
+    '(': '(',
+    ')': ')',
+    '[': '[',
+    ']': ']',
+    '{': '\\{',
+    '}': '\\}',
+    '|': '|',
+    '‖': '\\|',
+    '⟨': '\\langle',
+    '⟩': '\\rangle',
+    '〈': '\\langle',
+    '〉': '\\rangle',
+    '⌈': '\\lceil',
+    '⌉': '\\rceil',
+    '⌊': '\\lfloor',
+    '⌋': '\\rfloor',
+}
+
+function ommlChild(el, name) {
+    return [...el.children].find((x) => x.localName === name)
+}
+
+function ommlAttr(el, name) {
+    const entry = [...el.attributes].find((x) => x.localName === name)
+    return entry ? entry.value : null
+}
+
+function ommlProp(el, name) {
+    const node = ommlChild(el, name)
+    return node ? ommlAttr(node, 'val') : null
+}
+
+function ommlPr(el, pr, name) {
+    const node = ommlChild(el, pr)
+    return node ? ommlProp(node, name) : null
+}
+
+function ommlArg(el, name) {
+    const node = ommlChild(el, name)
+    return node ? equation(node) : ''
+}
+
+function ommlFunction(value) {
+    const name = value.trim()
+    const bare = name.replace(/^\\/, '')
+    if (/^[A-Za-z]+$/.test(bare)) {
+        if (name.startsWith('\\')) return ommlFunctions[bare] || name
+        return ommlFunctions[bare] || `\\operatorname{${name}}`
+    }
+    return value
+}
+
+function ommlLimit(base, limit, below) {
+    const name = base.trim()
+    if (/^\\?[A-Za-z]+$/.test(name)) {
+        const op = ommlFunction(name)
+        return `${op}${below ? '_' : '^'}{${limit}}`
+    }
+    return `\\${below ? 'underset' : 'overset'}{${limit}}{${base}}`
+}
+
+function ommlHidden(value) {
+    return value === '1' || value === 'true' || value === 'on'
+}
+
 function equation(el) {
     const children = [...el.children].filter((x) => !x.localName.endsWith('Pr'))
     const parts = children.map(equation)
     const [a, b, c] = parts
-    if (el.localName === 't') {
+    const name = el.localName
+    if (name === 't') {
         return el.textContent
     }
-    if (el.localName === 'f') {
-        return `\\frac{${a}}{${b}}`
+    if (name === 'f') {
+        return `\\frac{${ommlArg(el, 'num')}}{${ommlArg(el, 'den')}}`
     }
-    if (el.localName === 'sSup') {
-        return `{${a}}^{${b}}`
+    if (name === 'sSup') {
+        return `{${ommlArg(el, 'e')}}^{${ommlArg(el, 'sup')}}`
     }
-    if (el.localName === 'sSub') {
-        return `{${a}}_{${b}}`
+    if (name === 'sSub') {
+        return `{${ommlArg(el, 'e')}}_{${ommlArg(el, 'sub')}}`
     }
-    if (el.localName === 'sSubSup') {
-        return `{${a}}_{${b}}^{${c}}`
+    if (name === 'sSubSup') {
+        return `{${ommlArg(el, 'e')}}_{${ommlArg(el, 'sub')}}^{${ommlArg(el, 'sup')}}`
     }
-    if (el.localName === 'rad') {
-        return `\\sqrt[${a}]{${b}}`
+    if (name === 'sPre') {
+        return `{}_{${ommlArg(el, 'sub')}}^{${ommlArg(el, 'sup')}}{${ommlArg(el, 'e')}}`
+    }
+    if (name === 'rad') {
+        const deg = ommlArg(el, 'deg')
+        const hidden = ommlHidden(ommlPr(el, 'radPr', 'degHide'))
+        return deg && !hidden ? `\\sqrt[${deg}]{${ommlArg(el, 'e')}}` : `\\sqrt{${ommlArg(el, 'e')}}`
+    }
+    if (name === 'nary') {
+        const chr = ommlPr(el, 'naryPr', 'chr') || '∫'
+        const op = ommlOperators[chr] || `\\mathop{${chr}}`
+        const sub = ommlPr(el, 'naryPr', 'subHide')
+        const sup = ommlPr(el, 'naryPr', 'supHide')
+        const lower = ommlHidden(sub) ? '' : ommlArg(el, 'sub')
+        const upper = ommlHidden(sup) ? '' : ommlArg(el, 'sup')
+        return `${op}${lower ? `_{${lower}}` : ''}${upper ? `^{${upper}}` : ''}{${ommlArg(el, 'e')}}`
+    }
+    if (name === 'd') {
+        const begin = ommlPr(el, 'dPr', 'begChr')
+        const end = ommlPr(el, 'dPr', 'endChr')
+        const sep = ommlPr(el, 'dPr', 'sepChr') ?? ','
+        const left = ommlDelimiters[begin ?? '('] ?? begin ?? '('
+        const right = ommlDelimiters[end ?? ')'] ?? end ?? ')'
+        const args = [...el.children]
+            .filter((x) => x.localName === 'e')
+            .map(equation)
+            .join(sep)
+        return `\\left${left}${args}\\right${right}`
+    }
+    if (name === 'func') {
+        const head = ommlChild(el, 'fName')
+        return head ? `${ommlFunction(equation(head))}{${ommlArg(el, 'e')}}` : ommlArg(el, 'e')
+    }
+    if (name === 'limLow') {
+        return ommlLimit(ommlArg(el, 'e'), ommlArg(el, 'lim'), true)
+    }
+    if (name === 'limUpp') {
+        return ommlLimit(ommlArg(el, 'e'), ommlArg(el, 'lim'), false)
+    }
+    if (name === 'acc') {
+        const chr = ommlPr(el, 'accPr', 'chr')
+        const command = ommlAccents[chr] || ommlAccents['\u0302']
+        return `${command}{${ommlArg(el, 'e')}}`
+    }
+    if (name === 'bar') {
+        const top = ommlPr(el, 'barPr', 'pos') !== 'bot'
+        return `\\${top ? 'overline' : 'underline'}{${ommlArg(el, 'e')}}`
+    }
+    if (name === 'groupChr') {
+        const chr = ommlPr(el, 'groupChrPr', 'chr')
+        const pos = ommlPr(el, 'groupChrPr', 'pos')
+        if (chr === '⏞' || chr === '⏟') {
+            return `\\${chr === '⏞' ? 'overbrace' : 'underbrace'}{${ommlArg(el, 'e')}}`
+        }
+        return `\\${pos === 'top' ? 'overset' : 'underset'}{${chr || ''}}{${ommlArg(el, 'e')}}`
+    }
+    if (name === 'm') {
+        const rows = [...el.children]
+            .filter((x) => x.localName === 'mr')
+            .map((row) =>
+                [...row.children]
+                    .filter((x) => x.localName === 'e')
+                    .map(equation)
+                    .join(' & '),
+            )
+            .join(' \\\\ ')
+        return `\\begin{matrix}${rows}\\end{matrix}`
+    }
+    if (name === 'eqArr') {
+        const rows = [...el.children]
+            .filter((x) => x.localName === 'e')
+            .map(equation)
+            .join(' \\\\ ')
+        return `\\begin{aligned}${rows}\\end{aligned}`
+    }
+    if (name === 'box' || name === 'borderBox') {
+        return `\\boxed{${ommlArg(el, 'e')}}`
+    }
+    if (name === 'phant') {
+        return ommlArg(el, 'e')
     }
     return parts.join('')
 }
