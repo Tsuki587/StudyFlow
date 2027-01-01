@@ -1,3 +1,4 @@
+import { hosted, cloudAsk } from './cloud-client'
 import { config, request } from './network'
 import { randomToken } from './accounts'
 
@@ -120,7 +121,8 @@ async function complete(p, messages) {
 }
 
 // 收到 429 后由用户决定是否把这一次请求发送给备用服务，授权不延续至下一批。
-export async function ask(id, messages) {
+export async function ask(id, messages, task = 'chat', count = 0) {
+    if (id === hosted) return cloudAsk(messages, task, count)
     const owner = storageKey()
     const { profiles, routes } = loadAI()
     let p = profiles.find((m) => m.id === id)

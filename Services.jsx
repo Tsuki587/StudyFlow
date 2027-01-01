@@ -227,12 +227,17 @@ export async function generate(model, list, material) {
         ? '根据以下资料出 5 道单选题，每题包含 text,opts,answer,why。\n' + material
         : '为以下每题给出原始 id 数字、answer 和 why，选择题答案用大写字母。\n' +
           JSON.stringify(list.map((q, i) => ({ id: i + 1, question: describe(q) })))
-    const raw = await ask(model, [
-        {
-            role: 'user',
-            content: content + '\n仅返回 JSON 数组，opts 是字符串数组，id 是数字，其他字段均为字符串。',
-        },
-    ])
+    const raw = await ask(
+        model,
+        [
+            {
+                role: 'user',
+                content: content + '\n仅返回 JSON 数组，opts 是字符串数组，id 是数字，其他字段均为字符串。',
+            },
+        ],
+        'generate',
+        material ? 0 : list.length,
+    )
     const result = JSON.parse(raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1))
     if (!Array.isArray(result) || (!material && result.length !== list.length)) {
         throw Error('生成结果数量不匹配。')

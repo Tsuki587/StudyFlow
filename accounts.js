@@ -142,6 +142,7 @@ export async function unbindGithub(identity) {
     if (currentSession && currentSession.id === identity.id) {
         const next = { ...currentSession }
         delete next.github
+        delete next.cloud
         await set(sessionKey, next)
     }
     await refreshSession()
@@ -164,6 +165,32 @@ async function github(path, payload, token) {
     return JSON.parse(response.text)
 }
 
+// 授权页切回前台时恢复轮询。只在服务端指定的最小间隔后发请求。
+export async function waitForGithub(interval, signal) {
+    const nextPoll = Date.now() + interval
+    await new Promise((resolve) => {
+        let timer
+        function wake() {
+            clearTimeout(timer)
+            if (!signal.aborted && Date.now() < nextPoll) {
+                timer = setTimeout(wake, nextPoll - Date.now())
+                return
+            }
+            document.removeEventListener('visibilitychange', wake)
+            window.removeEventListener('focus', wake)
+            window.removeEventListener('studyflow:github-check', wake)
+            signal.removeEventListener('abort', wake)
+            resolve()
+        }
+        document.addEventListener('visibilitychange', wake)
+        window.addEventListener('focus', wake)
+        window.addEventListener('studyflow:github-check', wake)
+        signal.addEventListener('abort', wake)
+        wake()
+    })
+    signal.throwIfAborted()
+}
+
 async function githubAccess(client, notify, signal, scope) {
     if (!/^[A-Za-z0-9_-]{10,48}$/.test(client)) {
         throw Error('请先填写公开的 OAuth Client ID。')
@@ -177,28 +204,7 @@ async function githubAccess(client, notify, signal, scope) {
     signal.throwIfAborted()
     notify(device.user_code)
     while (Date.now() < expires) {
-        const nextPoll = Date.now() + interval
-        await new Promise((resolve) => {
-            let timer
-            function wake() {
-                clearTimeout(timer)
-                if (!signal.aborted && Date.now() < nextPoll) {
-                    timer = setTimeout(wake, nextPoll - Date.now())
-                    return
-                }
-                document.removeEventListener('visibilitychange', wake)
-                window.removeEventListener('focus', wake)
-                window.removeEventListener('studyflow:github-check', wake)
-                signal.removeEventListener('abort', wake)
-                resolve()
-            }
-            document.addEventListener('visibilitychange', wake)
-            window.addEventListener('focus', wake)
-            window.addEventListener('studyflow:github-check', wake)
-            signal.addEventListener('abort', wake)
-            wake()
-        })
-        signal.throwIfAborted()
+        await waitForGithub(interval, signal)
         if (Date.now() >= expires) break
         const response = await github('/login/oauth/access_token', {
             client_id: client,

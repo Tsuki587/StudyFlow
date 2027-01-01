@@ -1,3 +1,4 @@
+import { connected, hosted } from './cloud-client'
 import { useState, useEffect } from 'react'
 import { Plus, Trash2, SlidersHorizontal, ChartNoAxesColumn, Check } from 'lucide-react'
 import { assigned, forgetUsage, labelOf, loadAI, newModel, providers, saveAI, usageOf } from './ai'
@@ -13,7 +14,11 @@ const tasks = {
 
 // 助手和导入窗口各自持有临时选择，关闭后仍按设置中的分工调用。
 export function useModel(task) {
-    const [ai] = useState(loadAI)
+    const [ai] = useState(() => {
+        const config = loadAI()
+        if (connected()) config.profiles.push({ id: hosted, name: 'StudyFlow 云端 AI' })
+        return config
+    })
     const [id, choose] = useState(() => assigned(ai, task))
     const picker = ai.profiles.length ? (
         <label className="line aiPick">
@@ -21,9 +26,22 @@ export function useModel(task) {
             <Options title={tasks[task]} profiles={ai.profiles} id={id} change={choose} />
         </label>
     ) : (
-        <p>请先到「设置 → AI 讲解」配置模型。</p>
+        <p>可到个人中心连接云端 AI，或在「设置 → AI 讲解」配置模型。</p>
     )
-    return { id, picker }
+    return {
+        id,
+        picker: (
+            <>
+                {picker}
+                {id === hosted && (
+                    <small>
+                        发送后，所选文字及上下文将交给 {connected()?.host} 和上游模型。每次成功请求消耗 1
+                        次，批量处理每批最多 10 题。
+                    </small>
+                )}
+            </>
+        ),
+    }
 }
 
 // 下拉选项始终使用配置 id。别名相同的配置可通过序号区分。

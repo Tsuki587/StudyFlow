@@ -1,3 +1,4 @@
+import { Membership } from './Membership'
 import { useEffect, useRef, useState } from 'react'
 import {
     Palette,
@@ -402,6 +403,7 @@ export function Profile({ db, profile, identity, go, open, edit, space }) {
                     </button>
                 )}
             </section>
+            <Membership identity={identity} db={db} DeviceCode={DeviceCode} />
             <div className="hubGrid">
                 <div className="stack">
                     <section className="panel stack">

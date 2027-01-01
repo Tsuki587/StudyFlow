@@ -31,6 +31,7 @@ const result = await build({
     outfile: 'study.js',
     define: {
         APP_VERSION: JSON.stringify(pkg.version),
+        STUDYFLOW_CLOUD_URL: JSON.stringify(process.env.STUDYFLOW_CLOUD_URL || ''),
         GITHUB_CLIENT_ID: JSON.stringify(process.env.STUDYFLOW_GITHUB_CLIENT_ID || 'Ov23liOIqqco0Wcrrpqe'),
         CMAPS: JSON.stringify(maps),
         OCR_SOURCE: JSON.stringify(worker),

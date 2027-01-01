@@ -20,6 +20,7 @@ async function github(send, url, body, token) {
 
 // 管理员二次验证与普通登录分开。普通会话即使属于站长也不能直接管理站点。
 export async function start(db, data, env, send) {
+    check(env.GITHUB_CLIENT_ID, 503)
     const admin = Number(data.admin === true)
     await limit(db.q, admin ? 'admin-login' : 'login', admin ? 10 : 60)
     if (admin) {

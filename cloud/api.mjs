@@ -73,12 +73,15 @@ export function service(db, env, send) {
                 res.setHeader('Vary', 'Origin')
             }
             if (req.method === 'OPTIONS') return res.writeHead(204).end()
-            await db.init()
+            const configured = Boolean(env.PGHOST && env.PGDATABASE && env.PGUSER && env.PGPASSWORD)
             if (req.method === 'GET' && req.url === '/health') {
-                await db.q('SELECT 1')
+                if (configured) {
+                    await db.init()
+                    await db.q('SELECT 1')
+                }
                 return res.end(
                     JSON.stringify({
-                        database: 'ok',
+                        database: configured ? 'ok' : 'missing',
                         github: !!env.GITHUB_CLIENT_ID,
                         admin: env.ADMIN_SECRET?.length >= 20,
                         ai: !!(env.AI_KEY && env.AI_MODEL && env.AI_URL),
@@ -86,6 +89,8 @@ export function service(db, env, send) {
                 )
             }
             check(req.method === 'POST', 405)
+            check(configured, 503)
+            await db.init()
             const data = await read(req)
             const result = await dispatch(db, env, send, req.url, req.headers.authorization, data)
             res.end(JSON.stringify(result))

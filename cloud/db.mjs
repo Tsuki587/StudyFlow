@@ -50,7 +50,7 @@ export function database() {
         })
         return ready
     }
-    return { q: queries(pool), tx, init }
+    return { q: queries(pool), tx, init, close: () => pool.end() }
 }
 
 // 固定时间窗计数由数据库原子更新，跨 FC 实例生效。

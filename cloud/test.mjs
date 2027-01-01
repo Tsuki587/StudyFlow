@@ -11,6 +11,10 @@ const sql = new PGlite()
 await sql.exec(schema)
 const db = { q: queries(sql), init: async () => {}, tx: (fn) => sql.transaction((tx) => fn(queries(tx))) }
 const env = {
+    PGHOST: 'test',
+    PGDATABASE: 'test',
+    PGUSER: 'test',
+    PGPASSWORD: 'test',
     ADMIN_SECRET: randomUUID(),
     GITHUB_CLIENT_ID: 'client',
     AI_URL: 'https://example.org/chat',

@@ -1,3 +1,4 @@
+import { restoreCloud } from './cloud-client'
 import { Manage, PrintBook } from './Organize'
 import { loadSpace, store, preserve } from './store'
 import { Assistant, useSync } from './Services'
@@ -463,6 +464,7 @@ async function boot() {
         })
     }
     const identity = await session()
+    restoreCloud(identity)
     const prefix = 'studyflow.' + (identity ? identity.id + '.' : '')
     const spaceKey = prefix + 'space'
     const prefKey = prefix + 'pref'
