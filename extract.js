@@ -35,8 +35,11 @@ function pageFurniture(row) {
 export async function extract(file, images, pages, scan, layout, report) {
     const isImage = file.type.startsWith('image/') || /\.(png|jpg|jpeg|webp)$/i.test(file.name)
     const bytes = isImage ? null : new Uint8Array(await file.arrayBuffer())
-    if (/\.doc$/i.test(file.name)) return fromText(binaryWord(bytes))
-    if (/\.docx$/i.test(file.name)) return fromText(await docx(bytes, images))
+    // 课程平台常把 .docx 直接改名为 .doc，按文件内容而不是扩展名选择 Word 解析器。
+    if (/\.docx?$/i.test(file.name)) {
+        const zip = bytes[0] === 0x50 && bytes[1] === 0x4b
+        return fromText(zip ? await docx(bytes, images) : binaryWord(bytes))
+    }
     if (!isImage && !/\.pdf$/i.test(file.name)) return fromText(strFromU8(bytes))
 
     const pdf = isImage

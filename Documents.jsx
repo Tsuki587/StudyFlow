@@ -60,7 +60,8 @@ export function Solution({ q, answer = q.answer, preview = false }) {
 // lib/word-ole-extractor.js 第 315–322、446–485 行。仅取正文，不把页眉和脚注混入答案。
 export function binaryWord(bytes) {
     const doc = CFB.read(bytes, { type: 'array' })
-    const stream = (name) => Uint8Array.from(CFB.find(doc, name).content)
+    // 嵌入的旧 Word 对象也带同名 WordDocument、Table 流，正文必须取复合文档根目录下的主文档。
+    const stream = (name) => Uint8Array.from(CFB.find(doc, '/' + name).content)
     const body = stream('WordDocument')
     const header = new DataView(body.buffer)
     const tab = new DataView(stream(header.getUint16(10, true) & 512 ? '1Table' : '0Table').buffer)
