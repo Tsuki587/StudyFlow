@@ -115,7 +115,15 @@ async function complete(p, messages) {
     if (!p.token && p.provider !== '自定义')
         throw Error('请先为 ' + labelOf(p) + ' 填写 API 密钥。')
     const auth = p.token ? 'Bearer ' + p.token : ''
-    return request(p.endpoint, 'POST', auth, JSON.stringify({ model: p.model, messages }), '')
+    const body = { model: p.model, messages }
+    // GLM-4.6V 系列默认开启思考模式；识图转 JSON 不需要深度思考。
+    // 按官方文档传入 thinking.type=disabled，响应更快、结构更稳定。
+    const image = messages.some(
+        (message) =>
+            Array.isArray(message.content) && message.content.some((part) => part.type === 'image_url'),
+    )
+    if (image && /^glm-4\.6v/i.test(p.model)) body.thinking = { type: 'disabled' }
+    return request(p.endpoint, 'POST', auth, JSON.stringify(body), '')
 }
 
 // 收到 429 后由用户决定是否把这一次请求发送给备用服务，授权不延续至下一批。
