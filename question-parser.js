@@ -151,6 +151,12 @@ export function splitOptions(value) {
         const letter = (match[1] || match[2] || match[3]).toUpperCase()
         const index = letter.charCodeAt(0) - 65
         if (match[3] && index > 0 && !tokens.length) continue
+        if (match[2] && index > 0 && !tokens.length) continue
+        if (match[2] && index === 0 && !tokens.length) {
+            // 题干里的「A、B、C」「a、b」是列举，不是选项起点。
+            const prev = value[match.index - 1]
+            if (prev && !/[\s。；;，,：:？?）)\]】]/.test(prev)) continue
+        }
         if (index === 0) {
             // 先看有无真正的 A 选项，避免把题干里的 (A) 当选项。
             if (tokens.length < 2) tokens.length = 0

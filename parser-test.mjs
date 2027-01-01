@@ -244,4 +244,15 @@ const reversed = parseQuestions('1. 题干\n分析：过程\n答案：结论', '
 assert.equal(reversed.answer, '结论')
 assert.equal(reversed.why, '过程')
 
+// 物理题里的「A、B、C」「a、b」是正文列举，不能被当成选项起点。
+const enumerated = parseQuestions(
+    '一、单项选择题\n1. 容器中有A、B、C三种气体，则a、b两点的相位差是？\nA. 0 B. 1 C. 2 D. 3',
+    '',
+    '物理',
+)
+assert.equal(enumerated[0].type, 0)
+assert.match(enumerated[0].text, /A、B、C/)
+assert.match(enumerated[0].text, /a、b/)
+assert.deepEqual(enumerated[0].opts, ['0', '1', '2', '3'])
+
 console.log('题型分区、答案表、重复题号、跨行小题、混排、单栏防误判、公式答案与双栏裁剪测试通过')

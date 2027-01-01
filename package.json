@@ -1,6 +1,6 @@
 {
     "name": "studyflow",
-    "version": "0.7.3",
+    "version": "0.7.4",
     "private": true,
     "type": "module",
     "scripts": {
@@ -24,7 +24,8 @@
         "prettier": "3.10.3",
         "react": "19.3.1",
         "react-dom": "19.3.1",
-        "tesseract.js": "6.0.1"
+        "tesseract.js": "6.0.1",
+        "wmf-emf-renderer": "0.2.1"
     },
     "devDependencies": {
         "gifenc": "^1.0.3",

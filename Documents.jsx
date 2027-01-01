@@ -1,11 +1,14 @@
 import { readingOrder } from './layout'
 import { createWorker } from 'tesseract.js'
 import * as CFB from 'cfb'
-import { unzipSync, strFromU8 } from 'fflate'
+import { unzipSync, unzlibSync, strFromU8 } from 'fflate'
 import 'katex/dist/katex.min.css'
 import { memo, useRef, useState } from 'react'
 import { formatText } from './format'
 import { openExternal } from './updater'
+import { equationNativeToLatex, MtefParseError } from './mtef-v3'
+import { isMathTypeProgId, mtefToOmml } from './mtef-v5'
+import { renderToContext } from 'wmf-emf-renderer'
 export { hasMath } from './format'
 
 // 保持原始文本和排版分离。考试计时和手写刷新不重新解析整道题的公式。
@@ -58,34 +61,171 @@ export function Solution({ q, answer = q.answer, preview = false }) {
 
 // Word 97–2003 正文流与 piece table 字段位置可对照 word-extractor 1.0.4
 // lib/word-ole-extractor.js 第 315–322、446–485 行。仅取正文，不把页眉和脚注混入答案。
-export function binaryWord(bytes) {
+function wordPieces(header, table, body) {
+    let pos = header.getUint32(0x1a2, true)
+    while (table.getUint8(pos) === 1) {
+        pos += 3 + table.getUint16(pos + 1, true)
+    }
+    if (table.getUint8(pos) !== 2) {
+        throw Error('无法读取 Word 正文，请另存为 DOCX。')
+    }
+    const count = (table.getUint32(pos + 1, true) - 4) / 12
+    pos += 5
+    let text = ''
+    const pieces = []
+    for (let i = 0; i < count; i++) {
+        const cpStart = table.getUint32(pos + 4 * i, true)
+        const cpEnd = table.getUint32(pos + 4 * (i + 1), true)
+        const offset = table.getUint32(pos + 4 * (count + 1) + 8 * i + 2, true)
+        const compressed = offset & 0x40000000
+        const start = compressed ? (offset & 0x3fffffff) / 2 : offset
+        const n = cpEnd - cpStart
+        const decoder = new TextDecoder(compressed ? 'windows-1252' : 'utf-16le')
+        text += decoder.decode(body.subarray(start, start + n * (compressed ? 1 : 2)))
+        pieces.push({ cpStart, cpEnd, fc: start, compressed: Boolean(compressed) })
+    }
+    return { text, pieces }
+}
+
+// OLE 对象与字段分隔符的绑定记录在字符属性 sprmCPicLocation(0x6A03) 中；
+// 字段分隔符之后不能再按 ObjectPool 的目录顺序猜公式。
+function wordPicLocation(header, table, body, pieces, cp) {
+    const piece = pieces.find((part) => cp >= part.cpStart && cp < part.cpEnd)
+    const fc = piece.fc + (cp - piece.cpStart) * (piece.compressed ? 1 : 2)
+    // FIB 的 fcPlcfBteChpx / lcbPlcfBteChpx 位于 0xFA / 0xFE，指向字符格式分页表。
+    const bin = header.getUint32(250, true)
+    const size = (header.getUint32(254, true) - 4) / 8
+    let index = 0
+    while (index < size && table.getUint32(bin + 4 * (index + 1), true) <= fc) index++
+    const pn = table.getUint32(bin + 4 * (size + 1) + 4 * index, true) & 0x3fffff
+    const page = pn * 512
+    const word = new DataView(body.buffer, body.byteOffset, body.byteLength)
+    const crun = body[page + 511]
+    let run = 0
+    while (run < crun && word.getUint32(page + 4 * (run + 1), true) <= fc) run++
+    const chpx = page + body[page + 4 * (crun + 1) + run] * 2
+    let pos = chpx + 1
+    const end = pos + body[chpx]
+    while (pos < end) {
+        const sprm = word.getUint16(pos, true)
+        pos += 2
+        const spra = (sprm >> 13) & 7
+        let length = [1, 1, 2, 4, 2, 2, -1, 3][spra]
+        if (length < 0) {
+            length = word.getUint8(pos)
+            pos++
+        }
+        if (sprm === 0x6a03) return word.getInt32(pos, true)
+        pos += length
+    }
+    return null
+}
+
+// Word 97 把公式和图形的预览存成 OfficeArt BLIP；SPRM 的 sprmCPicLocation 指向 Data 流中的 PICF。
+function wordBlip(data, offset) {
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+    const end = offset + view.getUint32(offset, true)
+    let pos = offset + view.getUint16(offset + 4, true)
+    while (pos + 8 <= end) {
+        const type = view.getUint16(pos + 2, true)
+        const length = view.getUint32(pos + 4, true)
+        if (type === 0xf007) {
+            const body = pos + 8
+            const inner = body + 36 + data[body + 33]
+            const version = view.getUint16(inner, true)
+            const kind = view.getUint16(inner + 2, true)
+            const size = view.getUint32(inner + 4, true)
+            const uid = [0x3d5, 0x217].includes(version >> 4) ? 32 : 16
+            if (kind === 0xf01a || kind === 0xf01b) {
+                const header = inner + 8 + uid
+                const raw = data.subarray(header + 34, inner + 8 + size)
+                return {
+                    type: kind === 0xf01a ? 'image/emf' : 'image/wmf',
+                    data: data[header + 32] === 0 ? unzlibSync(raw) : raw,
+                }
+            }
+            if (kind === 0xf01d || kind === 0xf01e) {
+                return {
+                    type: kind === 0xf01d ? 'image/jpeg' : 'image/png',
+                    data: data.subarray(inner + 8 + uid + 1, inner + 8 + size),
+                }
+            }
+            return null
+        }
+        pos += 8 + length
+    }
+    return null
+}
+
+function wordImage(data, offset) {
+    const blip = wordBlip(data, offset)
+    if (!blip) return ''
+    if (blip.type !== 'image/wmf' && blip.type !== 'image/emf') {
+        let text = ''
+        for (const byte of blip.data) text += String.fromCharCode(byte)
+        return 'data:' + blip.type + ';base64,' + btoa(text)
+    }
+    return metafileImage(blip.data)
+}
+
+function wordFormulaText(text, header, table, body, pieces, doc, data, images) {
+    if (!text.includes('\x13')) return text
+    const output = []
+    let pos = 0
+    while (pos < text.length) {
+        const begin = text.indexOf('\x13', pos)
+        if (begin < 0) break
+        const sep = text.indexOf('\x14', begin + 1)
+        const end = text.indexOf('\x15', sep + 1)
+        if (sep < 0 || end < 0) break
+        output.push(text.slice(pos, begin))
+        const instruction = text.slice(begin + 1, sep).trim()
+        if (/^EMBED\s+(?:Equation|MathType)/i.test(instruction)) {
+            const pic = wordPicLocation(header, table, body, pieces, sep)
+            const stream = pic == null ? null : CFB.find(doc, '/ObjectPool/_' + pic + '/Equation Native')
+            const latex = stream ? mtefToLatex(Uint8Array.from(stream.content)) : ''
+            if (latex) {
+                output.push('$' + latex + '$')
+            } else {
+                const offset = data && wordPicLocation(header, table, body, pieces, sep + 1)
+                const image = offset == null ? '' : wordImage(data, offset)
+                output.push(image ? '【图' + (images.push(image) - 1) + '】' : '【公式】')
+            }
+        } else if (/^EMBED\s+Word\.Picture/i.test(instruction) && data) {
+            const offset = wordPicLocation(header, table, body, pieces, sep + 1)
+            const image = offset == null ? '' : wordImage(data, offset)
+            output.push(image ? '【图' + (images.push(image) - 1) + '】' : text.slice(begin, end + 1))
+        } else {
+            output.push(text.slice(begin, end + 1))
+        }
+        pos = end + 1
+    }
+    output.push(text.slice(pos))
+    return output.join('')
+}
+
+export function binaryWord(bytes, images) {
     const doc = CFB.read(bytes, { type: 'array' })
     // 嵌入的旧 Word 对象也带同名 WordDocument、Table 流，正文必须取复合文档根目录下的主文档。
     const stream = (name) => Uint8Array.from(CFB.find(doc, '/' + name).content)
     const body = stream('WordDocument')
-    const header = new DataView(body.buffer)
-    const tab = new DataView(stream(header.getUint16(10, true) & 512 ? '1Table' : '0Table').buffer)
+    const header = new DataView(body.buffer, body.byteOffset, body.byteLength)
+    const tableBytes = stream(header.getUint16(10, true) & 512 ? '1Table' : '0Table')
+    const tab = new DataView(tableBytes.buffer, tableBytes.byteOffset, tableBytes.byteLength)
     const length = header.getUint32(0x4c, true)
-    let pos = header.getUint32(0x1a2, true)
-    while (tab.getUint8(pos) === 1) {
-        pos += 3 + tab.getUint16(pos + 1, true)
-    }
-    if (tab.getUint8(pos) !== 2) {
-        throw Error('无法读取 Word 正文，请另存为 DOCX。')
-    }
-    const count = (tab.getUint32(pos + 1, true) - 4) / 12
-    pos += 5
-    let text = ''
-    for (let i = 0; i < count; i++) {
-        const offset = tab.getUint32(pos + 4 * (count + 1) + 8 * i + 2, true)
-        const compressed = offset & 0x40000000
-        const start = compressed ? (offset & 0x3fffffff) / 2 : offset
-        const n = tab.getUint32(pos + 4 * i + 4, true) - tab.getUint32(pos + 4 * i, true)
-        const decoder = new TextDecoder(compressed ? 'windows-1252' : 'utf-16le')
-        text += decoder.decode(body.subarray(start, start + n * (compressed ? 1 : 2)))
-    }
-    return text
-        .slice(0, length)
+    const { text, pieces } = wordPieces(header, tab, body)
+    const content = text.slice(0, length)
+    const data = content.includes('\x13') ? CFB.find(doc, '/Data') : null
+    return wordFormulaText(
+        content,
+        header,
+        tab,
+        body,
+        pieces,
+        doc,
+        data ? Uint8Array.from(data.content) : null,
+        images,
+    )
         .replace(/[\r\u0007\u000b]/g, '\n')
         .replace(/[\0-\x08]/g, '')
 }
@@ -326,21 +466,76 @@ function equation(el) {
     }
     return parts.join('')
 }
+
+function ommlToLatex(omml) {
+    const doc = new DOMParser().parseFromString(
+        '<root xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">' + omml + '</root>',
+        'text/xml',
+    )
+    return equation(doc.getElementsByTagNameNS('*', 'oMath')[0])
+}
+
+// MathType 的扩展空格在 Windows 字体里映射到私有区；Word 预览中这里只是字间间隔。
+function normalizeMtef(latex) {
+    return latex.replace(/[\uEB04\uEB05]/g, '\\, ')
+}
+
+// Equation Native 以 28 字节的 EQNOLEFILEHDR 开头；MTEF 3 直接转 LaTeX，MTEF 5 先转 OMML 再复用现有转换器。
+function mtefToLatex(stream) {
+    const header = new DataView(stream.buffer, stream.byteOffset, stream.byteLength)
+    const start = header.getUint16(0, true)
+    const version = stream[start]
+    let omml = ''
+    if (version === 3) {
+        try {
+            return normalizeMtef(equationNativeToLatex(stream).latex)
+        } catch (error) {
+            if (!(error instanceof MtefParseError)) throw error
+        }
+    } else if (version === 5) {
+        const size = header.getUint32(8, true)
+        omml = mtefToOmml(stream.subarray(start, start + size)) || ''
+    }
+    return omml ? normalizeMtef(ommlToLatex(omml)) : ''
+}
+
+// DOCX 的 OLE 公式对象通常还带一张 WMF/EMF 预览图；解析器无法还原时用预览图保住公式外观。
+function metafileImage(bytes) {
+    const canvas = document.createElement('canvas')
+    renderToContext(bytes, canvas.getContext('2d'), { viewWidth: 1600, viewHeight: 800 })
+    return canvas.toDataURL('image/png')
+}
+
+function oleEquation(bytes) {
+    try {
+        const doc = CFB.read(bytes, { type: 'array' })
+        const stream = CFB.find(doc, '/Equation Native')
+        return stream ? mtefToLatex(Uint8Array.from(stream.content)) : ''
+    } catch {
+        return ''
+    }
+}
+
 export async function docx(bytes, images) {
     const data = unzipSync(bytes, {
         filter: (f) =>
-            /^word\/(media\/|document.xml|numbering.xml|styles.xml|_rels\/document.xml.rels)/.test(f.name),
+            /^word\/(media\/|embeddings\/|document.xml|numbering.xml|styles.xml|_rels\/document.xml.rels)/.test(
+                f.name,
+            ),
     })
     const xml = (path) => new DOMParser().parseFromString(strFromU8(data['word/' + path]), 'text/xml')
     const doc = xml('document.xml')
     const media = new Map()
+    const targets = new Map()
     if (data['word/_rels/document.xml.rels']) {
         const links = xml('_rels/document.xml.rels')
         for (const rel of links.documentElement.children) {
             const path = 'word/' + rel.getAttribute('Target')
-            if (!data[path] || !/\.(png|jpe?g|webp|gif)$/i.test(path)) {
+            if (!data[path]) {
                 continue
             }
+            targets.set(rel.getAttribute('Id'), path)
+            if (!/\.(png|jpe?g|webp|gif)$/i.test(path)) continue
             const bmp = await createImageBitmap(new Blob([data[path]]))
             const canvas = document.createElement('canvas')
             canvas.width = bmp.width
@@ -352,6 +547,27 @@ export async function docx(bytes, images) {
     }
     for (const node of [...doc.getElementsByTagNameNS('*', 'oMath')]) {
         node.replaceWith('$' + equation(node) + '$')
+    }
+    for (const node of [...doc.getElementsByTagNameNS('*', 'object')]) {
+        const ole = node.getElementsByTagNameNS('*', 'OLEObject')[0]
+        if (!ole || !isMathTypeProgId(ole.getAttribute('ProgID'))) continue
+        const target = targets.get(ole.getAttribute('r:id'))
+        const latex = target ? oleEquation(data[target]) : ''
+        if (latex) {
+            node.replaceWith('$' + latex + '$')
+            continue
+        }
+        const image = node.getElementsByTagNameNS('*', 'imagedata')[0]
+        const id = image?.getAttribute('r:id')
+        let index = media.get(id)
+        if (index === undefined) {
+            const path = targets.get(id)
+            if (path && /\.(wmf|emf)$/i.test(path)) {
+                index = images.push(metafileImage(data[path])) - 1
+                media.set(id, index)
+            }
+        }
+        node.replaceWith(index === undefined ? '【公式】' : '【图' + index + '】')
     }
     for (const node of [...doc.getElementsByTagNameNS('*', 'blip')]) {
         const i = media.get(node.getAttribute('r:embed'))

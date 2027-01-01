@@ -56,6 +56,7 @@ const packages = [
     'linkify-it',
     'mdurl',
     'tesseract.js-core',
+    'wmf-emf-renderer',
 ]
 const notices = await Promise.all(
     packages.map(async (name) => name + '\n' + (await readFile('node_modules/' + name + '/LICENSE', 'utf8'))),
@@ -64,6 +65,12 @@ notices.push(await readFile('node_modules/tesseract.js/LICENSE.md', 'utf8'))
 notices.push(await readFile('node_modules/punycode.js/LICENSE-MIT.txt', 'utf8'))
 notices.push(await readFile('node_modules/uc.micro/LICENSE.txt', 'utf8'))
 notices.push(await readFile('node_modules/get-east-asian-width/license', 'utf8'))
+notices.push(await readFile('third-party/OpenMAIC-LICENSE.txt', 'utf8'))
+notices.push(await readFile('third-party/GenOffice-LICENSE.txt', 'utf8'))
+notices.push(await readFile('third-party/GenOffice-NOTICE.txt', 'utf8'))
+notices.push(
+    'mtef-v3.ts: THU-MAIC/OpenMAIC PR #1411 (MIT)\nmtef-v5.ts: genspark-ai/genoffice PR #2916 (Apache-2.0)',
+)
 notices.push('idb-keyval and Tesseract traineddata (chi_sim, eng) — Apache-2.0')
 await mkdir('dist', { recursive: true })
 await writeFile(

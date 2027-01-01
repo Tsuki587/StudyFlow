@@ -38,7 +38,7 @@ export async function extract(file, images, pages, scan, layout, report) {
     // 课程平台常把 .docx 直接改名为 .doc，按文件内容而不是扩展名选择 Word 解析器。
     if (/\.docx?$/i.test(file.name)) {
         const zip = bytes[0] === 0x50 && bytes[1] === 0x4b
-        return fromText(zip ? await docx(bytes, images) : binaryWord(bytes))
+        return fromText(zip ? await docx(bytes, images) : binaryWord(bytes, images))
     }
     if (!isImage && !/\.pdf$/i.test(file.name)) return fromText(strFromU8(bytes))
 
