@@ -10,6 +10,7 @@ import { service } from './api.mjs'
 const sql = new PGlite()
 await sql.exec(schema)
 const db = { q: queries(sql), init: async () => {}, tx: (fn) => sql.transaction((tx) => fn(queries(tx))) }
+const aiKey = randomUUID()
 const env = {
     PGHOST: 'test',
     PGDATABASE: 'test',
@@ -18,8 +19,11 @@ const env = {
     ADMIN_SECRET: randomUUID(),
     GITHUB_CLIENT_ID: 'client',
     AI_URL: 'https://example.org/chat',
-    AI_KEY: randomUUID(),
+    AI_KEY: aiKey,
     AI_MODEL: 'demo',
+    AI_EXTRA: JSON.stringify([
+        { name: 'glm-4.6v-flash', url: 'https://example.org/chat', key: aiKey },
+    ]),
     INPUT_PRICE: '2',
     OUTPUT_PRICE: '4',
     FREE_CALLS: '1',
@@ -34,7 +38,13 @@ async function upstream(url, options) {
     if (url.endsWith('/user')) return Response.json(user)
     assert.equal(url, env.AI_URL)
     assert.equal(options.headers.Authorization, 'Bearer ' + env.AI_KEY)
-    assert.equal(JSON.parse(options.body).model, 'demo')
+    const body = JSON.parse(options.body)
+    assert.ok(['demo', 'glm-4.6v-flash'].includes(body.model))
+    const image = body.messages.some(
+        (message) =>
+            Array.isArray(message.content) && message.content.some((part) => part.type === 'image_url'),
+    )
+    assert.equal(body.thinking?.type, image && body.model === 'glm-4.6v-flash' ? 'disabled' : undefined)
     count++
     await sleep(40)
     if (answer === 'fail') throw Error(env.AI_KEY)
@@ -76,6 +86,7 @@ try {
     await call('me', 'garbage', {}, 401)
     await call('admin/route', admin, { task: 'chat', model: 'bad' }, 400)
     await call('admin/route', admin, { task: 'chat', model: 'demo' })
+    await call('admin/route', admin, { task: 'grade', model: 'glm-4.6v-flash' })
     const ai = () => ({ request: randomUUID(), messages: [{ role: 'user', content: '测试' }], task: 'chat' })
     const me = () => call('me', member)
     answer = 'fail'
@@ -151,6 +162,12 @@ try {
     assert.equal(summary.totals.redeemed, 2)
     assert(!JSON.stringify(summary).includes(code))
     assert(summary.stats.some((r) => r.cost > 0))
+    answer = '{"score":88,"feedback":"步骤正确","suggestion":"补充常数"}'
+    const imageGrade = await call('ai', member, {
+        ...grade(),
+        picture: 'data:image/jpeg;base64,/9j/AA==',
+    })
+    assert.equal(imageGrade.content.score, 88)
     await call('logout', member)
     await call('me', member, {}, 401)
     await db.q('UPDATE sessions SET expires=0')

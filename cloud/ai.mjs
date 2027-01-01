@@ -174,12 +174,21 @@ export async function complete(db, uid, data, env, send) {
     await reserve(db, uid, data, model.name)
     let result, content
     try {
+        const body = { model: model.name, messages: prompt, max_tokens: 4096 }
+        // GLM-4.6V 系列默认开启思考模式；识图批改不需要深度思考。
+        // 按智谱官方文档在含图片的请求中关闭，避免长推理拖慢批改。
+        const image = prompt.some(
+            (message) =>
+                Array.isArray(message.content) &&
+                message.content.some((part) => part.type === 'image_url'),
+        )
+        if (image && /^glm-4\.6v/i.test(model.name)) body.thinking = { type: 'disabled' }
         const reply = await send(model.url, {
             method: 'POST',
             redirect: 'error',
             signal: AbortSignal.timeout(75000),
             headers: { Authorization: 'Bearer ' + model.key, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: model.name, messages: prompt, max_tokens: 4096 }),
+            body: JSON.stringify(body),
         })
         check(reply.ok, 502)
         result = await reply.json()
