@@ -32,7 +32,7 @@ const errors = {
     400: '请检查提交的内容。',
     401: '会员授权已失效，请重新连接。',
     402: '云端 AI 次数不足，请兑换或使用自配模型。',
-    403: '当前账号无权限。',
+    403: '请先开通会员，再到个人中心刷新权益。',
     409: '兑换码无效、已过期或已使用。',
     410: '设备码已失效，请重新授权。',
     413: '内容过长，请缩短文本或减少题目。',
@@ -51,13 +51,23 @@ export async function cloudPost(session, path, payload = {}) {
     return JSON.parse(res.text)
 }
 
-export async function cloudAsk(messages, task, count) {
+// 会员离线工具可离线使用三天，最长不超过会员和会话到期时间。AI 每次都由云端实时判权。
+export function premium() {
+    return connected()?.memberUntil > Date.now()
+}
+
+export function cloudAsk(messages, task, count) {
+    if (messages.some((m) => Array.isArray(m.content))) throw Error('公式识图请选用支持图片的自配模型。')
+    return cloudTask({ messages, task, count })
+}
+
+export async function cloudTask(payload) {
     const session = connected()
     if (!session) throw Error('请到个人中心连接云端会员。')
     const request = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
         n.toString(16).padStart(2, '0'),
     ).join('')
-    const reply = await cloudPost(session, 'ai', { task, messages, count, request })
-    if (connected() !== session) throw Error('账号已切换。')
+    const reply = await cloudPost(session, 'ai', { ...payload, request })
+    if (connected()?.token !== session.token) throw Error('账号已切换。')
     return reply.content
 }

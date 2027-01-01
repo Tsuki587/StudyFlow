@@ -76,6 +76,19 @@ export function valid(db) {
     const item = (x) => ids.has(x.id) && typeof x.value === 'string' && ink(x.ink) && ink(x.note)
     const str = (x) => typeof x === 'string'
     return (
+        (db.notebooks === undefined ||
+            (Array.isArray(db.notebooks) &&
+                db.notebooks.every(
+                    (n) =>
+                        str(n.id) &&
+                        str(n.title) &&
+                        str(n.tags) &&
+                        str(n.text) &&
+                        ink(n.base) &&
+                        ink(n.overlay) &&
+                        Number.isFinite(n.updated) &&
+                        Number.isInteger(n.paper),
+                ))) &&
         (db.folders === undefined || (Array.isArray(db.folders) && db.folders.every(str))) &&
         (db.shelfOrder === undefined ||
             (Array.isArray(db.shelfOrder) &&

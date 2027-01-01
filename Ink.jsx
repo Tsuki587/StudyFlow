@@ -3,10 +3,7 @@ import { useRef, useLayoutEffect, useState } from 'react'
 import { Undo2, Redo2, Trash2, Eraser, PenTool, Highlighter, Hand } from 'lucide-react'
 
 // 归一化的坐标与屏幕像素无关，分屏调整和历史预览可共用笔迹。
-function paint(canvas, lines) {
-    const scale = devicePixelRatio
-    const w = canvas.clientWidth
-    const h = canvas.clientHeight
+function paint(canvas, lines, w = canvas.clientWidth, h = canvas.clientHeight, scale = devicePixelRatio) {
     canvas.width = w * scale
     canvas.height = h * scale
     const ctx = canvas.getContext('2d')
@@ -26,6 +23,18 @@ function paint(canvas, lines) {
         line.points.forEach(([x, y]) => ctx.lineTo(x * w, y * h))
         ctx.stroke()
     }
+}
+
+// 只渲染用户选中的一页手写作答。先擦除笔迹，再给 JPEG 补白底。
+export function answerImage(lines) {
+    const canvas = document.createElement('canvas')
+    paint(canvas, lines, 1280, 960, 1)
+    const ctx = canvas.getContext('2d')
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.globalAlpha = 1
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.9)
 }
 
 export function Sheet({ lines, change, pen, readonly = false }) {

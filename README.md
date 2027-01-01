@@ -1,4 +1,16 @@
-# StudyFlow 0.6.6
+# StudyFlow 0.7.0
+
+## 会员、兑换码和云端 AI
+
+打开 [阿里云 FC 部署手册](cloud/deploy.html) 查看控制台字段、RDS 配置、手机端后台和验收步骤。服务端使用 Node.js Web 函数和 PostgreSQL。兑换跟随 GitHub 数字 ID。用户在「个人中心 → 会员中心」连接 HTTPS 服务。站长手动收款和发码，后台不核验支付。可在构建时用 `STUDYFLOW_CLOUD_URL` 固定已部署的服务域名。
+
+- 「我的题库 → 导入题库 → AI 一键生成题库」可以从资料提取文字、选择题型和难度，按批生成 1 至 10 题，核对后再导入。
+- 主观题查看答案后可用文字和一页可选手写草稿批改。模考交卷后才开放批改，采纳后按建议分数折算得分，手动判分仍可用。
+- 「我的题库 → 智能期末冲刺」按科目考试时间、每日时间目标、错题与实际耗时动态安排练习。
+- 「我的题库 → 手写笔记」可独立创建或从练习页存入草稿，支持底稿和讲解双层、隐藏自测、标签与检索。会员过期后可继续查看。完整备份和 WebDAV 同步包含笔记。
+- 云端专享生成和批改要求会员与可用 AI 次数。冲刺和笔记按最近刷新结果最多离线使用三天。原有免费功能和自配 AI 保留。
+
+使用 Node.js 24 在项目根目录执行 `npm ci`、`npm ci --prefix cloud`、`node build.mjs`、`node cloud/pack.mjs`。输出包括 `dist/StudyFlow-FC.zip` 和 `dist/StudyFlow-Admin.html`。FC 上传 ZIP 即可。开发验证使用 `node cloud/test.mjs` 和 `node cloud/pack-test.mjs`，配置 CHROME_PATH 后再执行 `node cloud/ui-test.mjs`。测试使用本地 PostgreSQL WASM、模拟 GitHub 与模型接口。
 
 ## 在 iQOO Pad5 上使用
 
@@ -110,7 +122,7 @@ Android 客户端支持应用内检测新版本、下载校验并唤起系统安
 - **发布新版本**：
   1. 同步递增 `package.json` 的 `version` 与 `android/AndroidManifest.xml` 的 `versionCode`、`versionName`。
   2. 保持使用同一把 `.signing/studyflow.p12` 密钥执行 `npm run build` 与 `./android/build.ps1`，生成 `dist/StudyFlow.apk` 与 `dist/StudyFlow.apk.sha256`。
-  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.6.6`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
+  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.7.0`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
 - **安全校验**：下载仅允许 HTTPS（允许最多 5 次 HTTPS 重定向，不附带授权头）；安装前校验 SHA-256、`cn.tsuki.studyflow` 包名、更高 `versionCode` 以及与当前已安装应用完全一致的签名证书。首次升级时需在系统设置中允许 StudyFlow 安装未知应用一次。
 
 ## 构建和验证

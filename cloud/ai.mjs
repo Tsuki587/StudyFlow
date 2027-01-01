@@ -1,3 +1,4 @@
+import { tutorPrompt, tutorResult } from './tutor.mjs'
 import { check, owner, limit } from './db.mjs'
 import { tasks } from './plans.mjs'
 
@@ -71,6 +72,14 @@ async function reserve(db, uid, data, model) {
         const busy = await q("SELECT 1 FROM calls WHERE uid=$1 AND state='pending'", uid)
         check(!busy.length, 429)
         const now = Date.now()
+        if (uid !== owner && isTutor(data.task)) {
+            const grants = await q(
+                'SELECT 1 FROM grants WHERE uid=$1 AND member=1 AND begins<=$2 AND ends>$2 AND cancelled IS NULL LIMIT 1',
+                uid,
+                now,
+            )
+            check(grants.length, 403)
+        }
         let credit = null
         if (uid !== owner) {
             const [bucket] = await q(
@@ -138,9 +147,8 @@ function valid(text, data) {
     })
 }
 
-export async function complete(db, uid, data, env, send) {
-    const { task, request, messages, count } = data
-    check(Object.hasOwn(tasks, task) && typeof request === 'string' && /^[\w-]{12,80}$/.test(request), 400)
+const isTutor = (task) => task === 'bank' || task === 'grade'
+function prepare({ task, messages, count }) {
     check(task === 'chat' || (Number.isInteger(count) && count >= 0 && count <= 10), 400)
     check(
         Array.isArray(messages) &&
@@ -152,12 +160,19 @@ export async function complete(db, uid, data, env, send) {
     )
     const prompt = messages.map(({ role, content }) => ({ role, content }))
     check(JSON.stringify(prompt).length <= 32000, 413)
+    return prompt
+}
+
+export async function complete(db, uid, data, env, send) {
+    const { task, request } = data
+    check(Object.hasOwn(tasks, task) && typeof request === 'string' && /^[\w-]{12,80}$/.test(request), 400)
+    const prompt = isTutor(task) ? tutorPrompt(data) : prepare(data)
     const [route] = await db.q('SELECT model FROM routes WHERE task=$1', task)
     const list = models(env)
     const model = route ? list.find((p) => p.name === route.model) : list[0]
     check(model, 503)
     await reserve(db, uid, data, model.name)
-    let result
+    let result, content
     try {
         const reply = await send(model.url, {
             method: 'POST',
@@ -169,11 +184,14 @@ export async function complete(db, uid, data, env, send) {
         check(reply.ok, 502)
         result = await reply.json()
         const choice = result.choices[0]
-        check(choice.finish_reason !== 'length' && valid(choice.message.content, data), 502)
+        check(choice.finish_reason !== 'length', 502)
+        content = choice.message.content
+        if (isTutor(task)) content = tutorResult(content, data)
+        else check(valid(content, data), 502)
     } catch {
         await settle(db, uid, request, model, false, result?.usage)
         check(false, 502)
     }
     await settle(db, uid, request, model, true, result.usage)
-    return { content: result.choices[0].message.content }
+    return { content }
 }

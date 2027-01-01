@@ -11,7 +11,9 @@ let host,
     batch,
     target,
     timer
-el('url').value = localStorage.getItem('studyflow.adminHost') || ''
+const online = location.protocol === 'https:'
+el('url').value = online ? location.origin : localStorage.getItem('studyflow.adminHost') || ''
+el('url').readOnly = online
 
 function notice(text) {
     const out = document.querySelector('output')
@@ -154,7 +156,11 @@ function table(id, labels, rows) {
     const body = t.createTBody()
     for (const row of rows) {
         const line = body.insertRow()
-        for (const value of row) line.insertCell().append(value)
+        row.forEach((value, i) => {
+            const cell = line.insertCell()
+            cell.dataset.label = labels[i]
+            cell.append(value)
+        })
     }
     el(id).replaceChildren(rows.length ? t : node('p', '暂无记录'))
 }
@@ -310,6 +316,14 @@ el('form').onsubmit = run(async () => {
     )
     batch = await post('admin/issue', { plan: el('plan').value, ...values })
     el('codes').value = batch.codes.join('\n')
+    el('copies').replaceChildren(
+        ...batch.codes.map((code) =>
+            button('复制 · ' + code.slice(-8), async () => {
+                await navigator.clipboard.writeText(code)
+                notice('已复制尾号 ' + code.slice(-8) + ' 的兑换码')
+            }),
+        ),
+    )
     el('export').hidden = false
     await refresh()
 })

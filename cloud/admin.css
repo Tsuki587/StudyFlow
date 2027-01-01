@@ -276,3 +276,158 @@ output {
         margin: 0 10px;
     }
 }
+#copies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-height: 140px;
+    overflow-y: auto;
+    margin: 10px 0;
+}
+@media (max-width: 640px) {
+    body {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+    aside {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .logo {
+        font-size: 18px;
+    }
+    aside .logo i {
+        width: 32px;
+        height: 32px;
+    }
+    footer b {
+        display: none;
+    }
+    nav {
+        position: fixed;
+        z-index: 3;
+        inset: auto 0 0;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        background: white;
+        box-shadow: 0 -4px 22px #0c264813;
+        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    }
+    nav button {
+        color: #405376;
+        margin: 0;
+    }
+    output {
+        width: 90%;
+        bottom: 96px;
+        text-align: center;
+        z-index: 4;
+    }
+    #access {
+        margin: 6vh auto;
+        padding: 24px;
+    }
+    header > div {
+        max-width: 65%;
+        overflow-wrap: anywhere;
+    }
+    h1 {
+        font-size: 24px;
+    }
+    #metrics {
+        gap: 10px;
+        margin-top: 12px;
+    }
+    #metrics div {
+        margin: 0;
+    }
+    #metrics strong {
+        font-size: 24px;
+    }
+    #form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    #form label:first-child,
+    #form button {
+        grid-column: 1/-1;
+    }
+    #form input,
+    #form select {
+        width: 100%;
+    }
+    label,
+    form {
+        min-width: 0;
+    }
+    #search {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        width: 100%;
+    }
+    input,
+    select,
+    button {
+        font-size: 16px;
+        min-height: 44px;
+        min-width: 0;
+    }
+    .scroll {
+        overflow: visible;
+    }
+    table,
+    tbody,
+    tr {
+        display: block;
+        width: 100%;
+        white-space: normal;
+    }
+    thead {
+        display: none;
+    }
+    tr {
+        border: 1px solid #dbe4f4;
+        padding: 10px 12px;
+        border-radius: 14px;
+        margin-top: 12px;
+    }
+    td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 6px 0;
+        border: 0;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+    td::before {
+        content: attr(data-label);
+        color: #6a7c96;
+        flex: none;
+    }
+    td:empty {
+        display: none;
+    }
+    td:first-child {
+        font-size: 16px;
+        font-weight: 700;
+        border-bottom: 1px solid #edf1f7;
+        margin-bottom: 6px;
+    }
+    td select {
+        max-width: 72%;
+    }
+    td button {
+        margin: 2px;
+    }
+    #copies button {
+        font-size: 13px;
+        flex: 1;
+        white-space: nowrap;
+    }
+    dialog {
+        width: 92vw;
+    }
+}

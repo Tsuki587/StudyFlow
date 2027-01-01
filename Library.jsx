@@ -1,3 +1,4 @@
+import { Grader } from './Tutor'
 import { Insights } from './Organize'
 import { Shelf } from './Shelf'
 import { within } from './folders'
@@ -243,6 +244,16 @@ export function Library({ db, page, open, resume, start, save, scope, pref, setP
                         导入题库
                     </button>
                 )}
+                {page === 1 && (
+                    <>
+                        <button className="soft" onClick={() => open('sprint')}>
+                            智能期末冲刺
+                        </button>
+                        <button className="soft" onClick={() => open('notebook')}>
+                            手写笔记
+                        </button>
+                    </>
+                )}
                 {page === 3 && (
                     <Glass label="掌握程度" items={['待掌握', '已掌握']} index={tab} onPick={setTab} />
                 )}
@@ -308,18 +319,35 @@ export function HistoryView({ db, logs, save }) {
                         </h3>
                         <Pictures q={q} />
                         <p>
-                            你的答案　<MathText text={display(q, x, x.value) || '未填写'} />
+                            你的答案　
+                            <MathText text={display(q, x, x.value) || '未填写'} />
                         </p>
                         <b>
-                            参考答案　<MathText text={display(q, x, q.answer) || '待补充'} />
+                            参考答案　
+                            <MathText text={display(q, x, q.answer) || '待补充'} />
                         </b>
                         <p>
                             <MathText text={q.why} />
                         </p>
+                        {q.type >= 4 && (
+                            <Grader
+                                key={x.run + '-' + x.id}
+                                q={q}
+                                item={x}
+                                save={save}
+                                apply={(score) => {
+                                    x.acceptedScore = score
+                                    x.ok = score >= 60
+                                    save()
+                                }}
+                            />
+                        )}
+                        {x.acceptedScore != null && <p>已采纳 {x.acceptedScore} / 100</p>}
                         {(q.type >= 3 || !q.answer) && (
                             <button
                                 className="soft"
                                 onClick={() => {
+                                    delete x.acceptedScore
                                     x.ok = !x.ok
                                     save()
                                 }}

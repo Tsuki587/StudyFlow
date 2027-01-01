@@ -1,0 +1,103 @@
+.premiumFeature {
+    white-space: normal;
+    margin-block: 10px;
+}
+.premiumFeature summary {
+    color: var(--blue);
+    font-weight: 600;
+    cursor: pointer;
+    padding-block: 7px;
+}
+.premiumFeature .stack {
+    margin-top: 12px;
+}
+.memberHint {
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--soft);
+}
+dialog:has(.notePage),
+dialog:has(.notesGrid) {
+    width: min(1050px, 96vw);
+    max-height: 94dvh;
+}
+.notesGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 16px;
+}
+.notesGrid button {
+    align-items: flex-start;
+    text-align: left;
+    min-height: 135px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.notesGrid button:hover {
+    background: var(--soft);
+}
+.notePage textarea {
+    min-height: 65px;
+}
+.notePage .line input {
+    min-width: 140px;
+}
+.noteSheet {
+    position: relative;
+    aspect-ratio: 2/1;
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+}
+.noteSheet canvas.past {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+}
+.noteSheet canvas:not(.past) {
+    touch-action: none;
+}
+@media (max-width: 640px) {
+    .noteSheet {
+        aspect-ratio: 1/1;
+    }
+    .notePage .line input {
+        width: 100%;
+    }
+}
+.notePage .tools input[type='color'] {
+    flex: none;
+    width: 36px;
+    min-width: 0;
+}
+.notePage .line .soft:hover {
+    background: var(--blue);
+    color: var(--surface);
+}
+.memberBox small,
+.premiumFeature small,
+.popup .cloudNotice,
+.popup .sprintInfo,
+.notesGrid small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.premiumFeature > div {
+    white-space: normal;
+}
+.premiumFeature p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.premiumFeature select,
+.premiumFeature input {
+    max-width: 100%;
+    min-width: 0;
+}
+.premiumFeature label {
+    display: grid;
+    gap: 8px;
+}

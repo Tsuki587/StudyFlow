@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyFlow 0.7.0 · 阿里云部署手册</title>
+<style>
+body{font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif;color:#203354;background:#f3f6fb;margin:auto;max-width:900px;padding:18px;overflow-wrap:anywhere}
+section,header{background:white;padding:clamp(16px,4vw,36px);border-radius:20px;margin:18px 0;border:1px solid #e4ebf6}
+header{background:#142c53;color:white}
+header a{color:#b1daff}
+h1,h2,h3{margin:6px 0;line-height:1.4}
+h2{font-size:23px}
+a{color:#174abe}code,pre{background:#eaf1fe;padding:2px 6px;border-radius:6px;font-size:15px;color:#1d478e}
+pre{white-space:pre-wrap;padding:15px}
+li{margin:9px 0}ul,ol{padding-left:24px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px}
+th,td{text-align:left;padding:10px 6px;border-bottom:1px solid #e0e8f5;vertical-align:top}
+th:first-child,td:first-child{width:33%}
+aside{background:#fff6e2;color:#744414;padding:14px;border-radius:12px}
+details{padding:10px 0;border-top:1px solid #e1e8f4}summary{cursor:pointer;font-weight:bold}
+@media print{section{break-inside:avoid}body{background:white}}
+</style>
+<header>
+<small>STUDYFLOW　/　0.7.0</small>
+<h1>第一次部署会员与云端 AI</h1>
+<p>先上传函数，确认访问地址能用，再连接数据库、配置模型。全程使用阿里云控制台，无需 SSH 或在服务器安装软件。</p>
+<a href="#fc">上传函数</a>　<a href="#pg">连接数据库</a>　<a href="#vars">填写配置</a>　<a href="#use">手机后台</a>　<a href="#check">验收与排错</a>
+</header>
+<section>
+<h2>先认清三个文件</h2>
+<ul>
+<li><b>StudyFlow-FC.zip</b> 是唯一需要上传到函数计算的文件。保持原样，不要解压再套一层目录。</li>
+<li><b>StudyFlow-Admin.html</b> 在电脑上用 Edge 或 Chrome 直接打开。手机浏览器版也已打包到函数的 <code>/admin</code> 路径。</li>
+<li><b>StudyFlow-v0.7.0.apk</b> 在平板安装。覆盖前建议在旧版设置里导出完整备份。服务上线后再连接会员中心。</li>
+</ul>
+<aside>FC、数据库、域名、流量、备份和模型调用可能分别收费。先做第一步，核对控制台费用和预算后再决定是否创建 RDS。不要把环境变量、口令、验证码、密钥或整批兑换码发给别人。</aside>
+</section>
+<section id="fc">
+<h2>01　上传 Web 函数，拿到测试地址</h2>
+<ol>
+<li>进入<a href="https://fcnext.console.aliyun.com/">阿里云函数计算</a>。如果停在 Serverless 应用中心，请转到函数计算 FC 3.0 的「函数」列表。选择地域并记下来，数据库也要用同一地域。</li>
+<li>点「创建函数」→「Web 函数」。如果已有空白测试函数，可更新它的代码。不要覆盖其他应用。</li>
+</ol>
+<table>
+<tr><th>控制台字段</th><th>填写内容</th></tr>
+<tr><td>函数名</td><td><code>studyflow</code></td></tr>
+<tr><td>运行环境</td><td>自定义运行时 Debian 10，内置 Node.js 20。若控制台只有 Debian 12，请添加官方 Nodejs22 运行时层并按该层 README 的 PATH 配置改用 <code>node server.mjs</code>。</td></tr>
+<tr><td>代码上传</td><td>通过 ZIP 包上传 → 选 StudyFlow-FC.zip。包里已经有依赖。</td></tr>
+<tr><td>启动命令</td><td>Debian 10 用 <code>/var/fc/lang/nodejs20/bin/node server.mjs</code>，可执行文件和参数若分两格填，第二格写 <code>server.mjs</code>。</td></tr>
+<tr><td>监听端口</td><td><code>9000</code></td></tr>
+<tr><td>超时与资源</td><td>建议执行超时 120 秒，初测 512 MB、单实例并发 4，限制实例上限。每个实例最多用 4 个数据库连接，按数据库连接上限留余量。</td></tr>
+<tr><td>网络</td><td>允许默认网卡访问公网，用于访问 GitHub 和模型 API。稍后配置内网 VPC。</td></tr>
+<tr><td>HTTP 触发器</td><td>开启公网 HTTPS，同步调用，允许 GET、POST、OPTIONS。认证选「无需认证」或「匿名」，应用自行校验 Bearer 会话。不要选需要阿里云签名的方式。公网请求仍可能产生费用，配置预算告警、网关限流和实例上限。</td></tr>
+</table>
+<p>保存并部署，在触发器里复制公网 HTTPS 地址，例如 <code>https://你的函数域名</code>。不要加 <code>/api</code>、<code>/admin</code> 或 <code>/health</code>。双击本机 StudyFlow-Admin.html，粘贴地址，点「检查部署」。先看到「FC 已连接 · 数据库未配置」就算成功，还不能登录。</p>
+<p>FC 默认域名适合测试，浏览器直接访问可能下载文件。正式运营、手机在线后台请按<a href="https://help.aliyun.com/zh/functioncompute/configure-custom-domain-names">绑定自定义域名</a>设置 HTTPS，根路径和所有子路径指向此函数，保留原路径。如有域名备案要求，按所选地域和控制台提示完成。</p>
+<p>官方参考　<a href="https://help.aliyun.com/zh/functioncompute/creating-a-web-function">创建 Web 函数</a> · <a href="https://help.aliyun.com/zh/functioncompute/custom-runtime/">运行时目录</a> · <a href="https://help.aliyun.com/zh/functioncompute/configure-common-layers-for-a-function-1">公共层</a> · <a href="https://help.aliyun.com/zh/functioncompute/http-triggers-overview">HTTP 触发器</a></p>
+</section>
+<section id="pg">
+<h2>02　给兑换记录准备持久数据库</h2>
+<p>函数重启、缩容或并发运行都会涉及不同实例。用户、会员期限、卡密摘要、扣次与登录会话统一存入 PostgreSQL。现有 WebDAV 继续单独同步学习数据。</p>
+<ol>
+<li>打开<a href="https://rds.console.aliyun.com/">云数据库 RDS 控制台</a>，确认是否已有可用的 PostgreSQL 实例。若要新建，请先看价格。用与 FC 相同的地域，记录实例所在 VPC、交换机、内网地址和端口。不要选择 MySQL。</li>
+<li>在实例的账号管理里创建独立普通账号 <code>studyflow_app</code>。创建 UTF-8 数据库 <code>studyflow</code>，所有者或授权账号选该账号。应用需要在自己的 schema 中建表及读写。若提示 public 权限不足，使用数据库管理账号在 <b>studyflow 库</b> 中创建同名专属 schema。请在首次建表前执行，已有数据的库不要随意切换 schema。
+<pre>CREATE SCHEMA IF NOT EXISTS studyflow_app AUTHORIZATION studyflow_app;</pre></li>
+<li>回到 FC 函数「配置 → 网络」，启用 VPC 访问，选同一个 VPC、交换机和能访问数据库端口的安全组。保留公网出口。复制 FC 使用的交换机网段 CIDR。</li>
+<li>在 RDS 的「白名单与安全组」中新增一组，只填 FC 交换机网段。如有多个交换机要填全。不需要开放数据库公网，不要填 0.0.0.0/0。</li>
+<li>在 RDS 备份恢复里核对自动备份策略和保留期，正式发卡前做一次恢复演练。</li>
+</ol>
+<p>官方参考　<a href="https://help.aliyun.com/zh/functioncompute/access-the-rds-postgresql-database">FC 连接 RDS PostgreSQL</a> · <a href="https://help.aliyun.com/zh/rds/apsaradb-rds-for-postgresql/create-a-database-and-an-account-on-an-apsaradb-rds-for-postgresql-instance/">账号与数据库</a></p>
+</section>
+<section id="vars">
+<h2>03　配置登录和 AI</h2>
+<p>进入函数详情的环境变量编辑页。左边填下表名称，右边填你自己的值，无需引号。用专门的管理口令，不要用阿里云或 GitHub 的登录密码。限制能查看函数配置的 RAM 账号。不要把密钥写进源码和 APK。</p>
+<table>
+<tr><th>变量</th><th>值</th></tr>
+<tr><td>PGHOST</td><td>RDS 内网主机名，去掉端口和协议。</td></tr>
+<tr><td>PGPORT</td><td>控制台显示的端口，通常是 5432。</td></tr>
+<tr><td>PGDATABASE</td><td>studyflow</td></tr>
+<tr><td>PGUSER</td><td>studyflow_app</td></tr>
+<tr><td>PGPASSWORD</td><td>上述数据库账号的密码。</td></tr>
+<tr><td>GITHUB_CLIENT_ID</td><td><code>Ov23liOIqqco0Wcrrpqe</code>。这是已有 StudyFlow OAuth 应用的公开 ID。到 <a href="https://github.com/settings/developers">GitHub OAuth Apps</a> 确认已启用 Device Flow。无需 Client Secret。</td></tr>
+<tr><td>ADMIN_SECRET</td><td>密码管理器生成的独立随机口令，至少 20 位，建议 32 位以上。保存在你自己的密码管理器。</td></tr>
+<tr><td>WEB_ORIGIN</td><td>运营后台的 HTTPS 域名，如 <code>https://study.example.com</code>，末尾不加斜杠和路径。只用本机 HTML 时可暂不填。正式手机网页必须填。</td></tr>
+<tr><td>AI_URL</td><td>OpenAI 兼容 Chat Completions 的完整 HTTPS 请求地址，例 <code>https://api.deepseek.com/chat/completions</code>。不填查询串或密钥。</td></tr>
+<tr><td>AI_MODEL</td><td>服务商后台已开通的准确模型 ID。首次连接可先不填 AI 三项，先验证登录和兑换。</td></tr>
+<tr><td>AI_KEY</td><td>用于云端模型的 API Key 原文，不加 Bearer 前缀。先在供应商处设置消费上限。</td></tr>
+<tr><td>FREE_CALLS</td><td>可选。默认 10，每个首次登录的 GitHub 账号赠送一次。填 0 关闭新赠送。旧账号余额不变。</td></tr>
+<tr><td>INPUT_PRICE / OUTPUT_PRICE</td><td>可选，分成两个变量。按人民币元 / 百万 token 填数字。不填就显示未计价。</td></tr>
+<tr><td>AI_EXTRA</td><td>可选。多模型使用 JSON 数组，示例如下。名称需唯一，每个模型有自己的 key。</td></tr>
+</table>
+<pre>[{"name":"视觉模型的真实ID","url":"https://供应商域名/v1/chat/completions","key":"在控制台填写真实密钥"}]</pre>
+<p>保存、部署，再打开本机后台点「检查部署」。显示数据库正常说明已自动建表，其他「已填写」只表示配置存在。再用真实账号验证和实际提问。<a href="https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps">GitHub 设备授权说明</a></p>
+</section>
+<section id="use">
+<h2>04　用手机发码，让平板兑换</h2>
+<ol>
+<li>正式域名绑定后，手机浏览器访问 <code>https://你的正式域名/admin</code>，可添加到主屏幕。电脑也可使用本机后台文件。页面会提示输入管理口令，再以 Tsuki587 完成 GitHub 设备授权。仅数字 ID 238653660 可进入。不要批准来源不明的设备码。</li>
+<li>「云端 AI」里按任务选模型并保存。手写批改要给「主观题批改」选支持图片输入的模型，否则只批改文字。公式图片转 LaTeX 仍用 App 自配视觉模型。</li>
+<li>「兑换码」选套餐、张数、兑换期限，点生成。先下载 Excel 妥善保存，切换页面、会话超时或刷新可能丢失明码。按尾号复制单张卡，人工确认收款后私下发给用户。过期或作废的卡不能兑换。不要把卡发到公开 Issue。</li>
+<li>用户打开「个人中心」，用 GitHub 登录或给本机邮箱绑定 GitHub。进入「会员中心 → 查看权益」，填同一服务地址并再次授权，确认绑定的用户名后粘贴兑换码。换设备用同一 GitHub ID 和同一服务连接即可。题库用 WebDAV 或完整备份迁移。</li>
+<li>若需手动开通，用户要先连接会员中心。在后台「会员管理」搜索 GitHub 数字 ID，核对账号后开通、续期或取消。取消会撤销当前和待生效会员的附带额度，保留单独购买的加量包。</li>
+</ol>
+<table><tr><th>套餐</th><th>本版默认规则</th></tr>
+<tr><td>体验 / 月 / 季</td><td>3 天 30 次、30 天 500 次、90 天 1800 次。</td></tr>
+<tr><td>年卡</td><td>365 天均分 12 期，每期 800 次，未用次数不结转。</td></tr>
+<tr><td>加量包</td><td>500 次，独立长期有效，不含会员专享功能。</td></tr>
+<tr><td>永久会员</td><td>长期享有会员资格，AI 按可用次数扣减。仅 Tsuki587 免扣次，实际模型服务仍有成本。</td></tr>
+<tr><td>自定义</td><td>可设置天数和次数。0 天作为独立加量包。续期从原到期时间开始，附赠次数同步生效。</td></tr></table>
+<aside>价格和支付平台没有写死。赞赏码不核验付款，也不会自动开通。未部署前请勿销售。正式分发建议用环境变量 STUDYFLOW_CLOUD_URL 重新构建并固定可信 HTTPS 域名，当前测试包允许手填地址。</aside>
+</section>
+<section id="check">
+<h2>05　上线前验收</h2>
+<ul>
+<li>先用普通测试账号核对赠送次数，兑换一张体验卡，换另一台设备确认期限及余额一致。同一张码再兑换一次必须失败。站长不限次，不能用站长账号测试扣次。</li>
+<li>在「我的题库 → 导入题库 → AI 一键生成题库」读取讲义或输入知识点，选题型、难度和数量，预览核对后再入库。每批 1 至 10 题，资料上限 18000 字。</li>
+<li>做简答题，点「查看答案 → AI 主观题批改」，先试文字再选一页手写草稿。模考需交卷后在回顾中批改。分数是建议，采纳后 60 分及以上计为正确，模考按比例计分。</li>
+<li>检查「我的题库 → 智能期末冲刺」和「手写笔记」。本地工具最近一次刷新会员权益后最多可离线使用 3 天，且不超过会员及登录期限。离线权限属于客户端控制。取消会员后，云端专享请求立即失效，本地缓存可能保持到更新。到期笔记可查看。</li>
+<li>每次成功的云端请求扣一次，失败或格式不符按原额度退回。请求断线时先刷新权益，服务端已成功可能已扣次。服务中断留下的预扣在 2 分钟后刷新权益或再次请求时清理。账本只记录账号、请求 ID、状态、模型、时间与用量，题目和草稿会发送给模型服务商。请先向用户说明数据用途。</li>
+</ul>
+<details><summary>检查部署失败或 500</summary><p>先核对上传包根目录有 server.mjs、node_modules 和 schema.sql，启动命令和 9000 端口一致。检查 FC 日志里的数据库错误代号。超时查 VPC 和白名单，28P01 查密码，42501 查 schema 权限。检查地址是否误加了 /admin。</p></details>
+<details><summary>后台打不开、403 或授权没有返回</summary><p>默认地址强制下载时先用本机 HTML。手机网页核对 WEB_ORIGIN 与浏览器域名完全相同，允许 OPTIONS。检查管理员口令、GitHub 登录账号、Device Flow 和函数到 github.com、api.github.com 的公网连通性。设备码失效要重新登录。</p></details>
+<details><summary>AI 不响应、次数不足或 502</summary><p>检查 API 密钥、完整地址、模型 ID、供应商余额与联网。模型更名后在后台重新保存任务路由。手写须支持图片，模型必须在 75 秒内返回；长文分段、减少题数。免费次数不能单独解锁会员任务。</p></details>
+<details><summary>备份、升级和恢复</summary><p>更新前备份 RDS 与 FC 配置，保留上版 ZIP。升级只更新函数代码，沿用原数据库。恢复时先暂停发卡和兑换，将备份<a href="https://help.aliyun.com/zh/rds/apsaradb-rds-for-postgresql/restore-data-of-an-apsaradb-rds-for-postgresql-instance">恢复到新实例</a>，核对账号、已用卡、扣次及恢复点后的交易，避免旧码再次可用。重新设置白名单，更新连接信息并复测。明码无法从数据库还原。</p></details>
+</section>
+</html>

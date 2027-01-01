@@ -150,9 +150,20 @@ export function Membership({ identity, db, DeviceCode }) {
         await refresh()
     }
 
+    async function applyMember(result) {
+        const session = connected()
+        if (!session || session.id !== result.id) return
+        const until = Date.now() + 3 * 86400000
+        await rememberCloud(identity, {
+            ...session,
+            memberUntil: result.permanent ? until : Math.min(until, result.expiry || 0),
+        })
+        setMember(result)
+    }
+
     async function refresh() {
         const result = await cloudPost(connected(), 'me')
-        setMember(result)
+        await applyMember(result)
     }
 
     async function disconnect() {
@@ -164,7 +175,7 @@ export function Membership({ identity, db, DeviceCode }) {
 
     async function redeem() {
         const result = await cloudPost(connected(), 'redeem', { code: code.trim() })
-        setMember(result)
+        await applyMember(result)
         write('')
         report('兑换成功，权益已绑定到 @' + result.login + '。')
     }
@@ -190,6 +201,10 @@ export function Membership({ identity, db, DeviceCode }) {
             </div>
             {expanded && (
                 <>
+                    <p>
+                        会员专享 · AI 一键生成题库、主观题批改、智能期末冲刺、分层手写笔记。AI
+                        任务另需可用次数。冲刺和笔记每 3 天联网刷新一次权益，到期仍能查看旧笔记。
+                    </p>
                     {!github?.githubId ? (
                         <p>
                             请先使用 GitHub 登录，或给本机邮箱账号绑定 GitHub。换设备后用同一个 GitHub

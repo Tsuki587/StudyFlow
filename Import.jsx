@@ -1,3 +1,4 @@
+import { BankBuilder } from './Tutor'
 import { valid } from './store'
 import { generate } from './Services'
 import { useModel } from './Models'
@@ -446,7 +447,13 @@ export function Importer({ db, save, open, path }) {
         const base = Date.now()
         // 原始文件、临时页链接与编辑记录只留在预览，避免进入同步文件。
         db.questions.push(
-            ...list.map(({ source, ...q }, i) => ({ ...q, id: base + i, subject, folder: path, imported: base })),
+            ...list.map(({ source, ...q }, i) => ({
+                ...q,
+                id: base + i,
+                subject,
+                folder: path,
+                imported: base,
+            })),
         )
         save()
         open('')
@@ -549,6 +556,14 @@ export function Importer({ db, save, open, path }) {
                         公式/带图题保留原页
                     </label>
                 </div>
+                <BankBuilder
+                    task={task}
+                    append={append}
+                    report={setMsg}
+                    chapter={name}
+                    scan={scan}
+                    layout={layout}
+                />
                 <details>
                     <summary>独立答案与题号匹配</summary>
                     <input
@@ -687,7 +702,8 @@ export function Importer({ db, save, open, path }) {
                     )}
                     {formulaCount > 0 && (
                         <small>
-                            公式转 LaTeX 会把公式题的原页截图发送给「题库识别」模型，请使用支持图片输入的模型；电路图和带图题仍保留原卷。
+                            公式转 LaTeX
+                            会把公式题的原页截图发送给「题库识别」模型，请使用支持图片输入的模型；电路图和带图题仍保留原卷。
                         </small>
                     )}
                     {current ? (

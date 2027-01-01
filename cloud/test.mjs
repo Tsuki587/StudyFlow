@@ -92,6 +92,9 @@ try {
     await call('ai', member, msg, 409)
     await call('ai', member, ai(), 402)
     assert.equal(count, 3)
+    const bank = () => ({ ...ai(), task: 'bank', source: '函数极限', count: 1, kind: 0, difficulty: '标准' })
+    const grade = () => ({ ...ai(), task: 'grade', source: '解法与作答' })
+    await call('ai', other, bank(), 403)
     const second = await login(7)
     assert.equal((await call('me', second)).balance, 0)
     const batch = await call('admin/issue', admin, { plan: 'month', valid: 30, count: 4 })
@@ -99,6 +102,12 @@ try {
     await call('redeem', member, { code })
     await call('redeem', other, { code }, 409)
     assert.equal((await call('me', second)).balance, 500)
+    answer = '[{"text":"缺少答案"}]'
+    await call('ai', member, bank(), 502)
+    answer = '{"score":150,"feedback":"越界","suggestion":"无"}'
+    await call('ai', member, grade(), 502)
+    assert.equal((await me()).balance, 500)
+    answer = '正确'
     await call('admin/void', admin, { id: 1 }, 409)
     await call('admin/void', admin, { id: 2 })
     await call('redeem', member, { code: unused }, 409)
@@ -133,6 +142,11 @@ try {
         "UPDATE calls SET state='pending',created=0 WHERE uid=7 AND state='success' AND credit IN (SELECT id FROM credits WHERE total=800)",
     )
     assert.equal((await me()).balance, 1309)
+    answer = '[{"text":"2+2","type":0,"opts":["3","4"],"answer":"B","why":"加法"}]'
+    assert.equal((await call('ai', member, bank())).content[0].answer, 'B')
+    answer = '{"score":75,"feedback":"思路正确","suggestion":"写出定义"}'
+    assert.equal((await call('ai', member, grade())).content.score, 75)
+    assert.equal((await me()).balance, 1307)
     const summary = await call('admin/overview', admin)
     assert.equal(summary.totals.redeemed, 2)
     assert(!JSON.stringify(summary).includes(code))

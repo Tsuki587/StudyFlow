@@ -8,4 +8,10 @@ export const plans = {
     permanent: { label: '永久会员', days: 0, quota: 0, permanent: true },
 }
 
-export const tasks = { chat: '助手与讲解', recognize: '题库识别', generate: '出题与补全' }
+export const tasks = {
+    bank: '一键生成题库',
+    grade: '主观题批改',
+    chat: '助手与讲解',
+    recognize: '题库识别',
+    generate: '出题与补全',
+}

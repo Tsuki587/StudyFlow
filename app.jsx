@@ -1,3 +1,5 @@
+import { Notebook } from './Notebook'
+import { Sprint } from './Sprint'
 import { restoreCloud } from './cloud-client'
 import { Manage, PrintBook } from './Organize'
 import { loadSpace, store, preserve } from './store'
@@ -56,6 +58,8 @@ const heads = {
     chapter: '章节题目',
     print: '打印预览',
     setup: '新建练习',
+    sprint: '智能期末冲刺',
+    notebook: '手写笔记',
     exam: '考试倒计时',
     import: '导入题库',
     history: '历史作答',
@@ -166,6 +170,8 @@ function Popup({ name, data, api }) {
                 {name === 'editor' && <Editor {...api} />}
                 {name === 'update' && <UpdateDialog {...api} data={data} />}
                 {name === 'exam' && <Exams {...api} data={data} />}
+                {name === 'sprint' && <Sprint {...api} />}
+                {name === 'notebook' && <Notebook {...api} data={data} />}
                 {name === 'setup' && <Setup {...api} data={data} />}
                 {name === 'import' && <Importer {...api} path={data || ''} />}
                 {name === 'chapter' && <Chapter {...api} data={data} expanded />}
@@ -189,10 +195,20 @@ function Popup({ name, data, api }) {
                         {data.mode === 6 && (
                             <h2>
                                 得分{' '}
-                                {(data.prefs.weights
-                                    ? logs.reduce((s, x) => s + (x.ok ? x.points : 0), 0)
-                                    : (data.prefs.total * logs.filter((x) => x.ok).length) / logs.length
-                                ).toFixed(1)}
+                                {logs
+                                    .reduce((sum, x) => {
+                                        const full = data.prefs.weights
+                                            ? x.points
+                                            : data.prefs.total / logs.length
+                                        return (
+                                            sum +
+                                            full *
+                                                (x.acceptedScore != null
+                                                    ? x.acceptedScore / 100
+                                                    : Number(x.ok))
+                                        )
+                                    }, 0)
+                                    .toFixed(1)}
                                 / {data.prefs.total}
                             </h2>
                         )}

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { check } from './db.mjs'
 import { start, poll, authenticate } from './auth.mjs'
@@ -38,7 +39,7 @@ async function read(req) {
     let size = 0
     for await (const part of req) {
         size += part.length
-        check(size <= 160000, 413)
+        check(size <= (req.url === '/api/ai' ? 1800000 : 160000), 413)
         parts.push(part)
     }
     try {
@@ -57,6 +58,11 @@ export function service(db, env, send) {
         res.setHeader('Cache-Control', 'no-store')
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
         try {
+            if (req.method === 'GET' && ['/admin', '/admin/'].includes(req.url)) {
+                res.setHeader('Content-Type', 'text/html; charset=utf-8')
+                res.setHeader('X-Frame-Options', 'DENY')
+                return res.end(readFileSync(new URL('./admin.html', import.meta.url)))
+            }
             if (origin) {
                 check(
                     [

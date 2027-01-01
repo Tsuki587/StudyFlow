@@ -86,6 +86,7 @@ export function merge(base, local, remote, preferRemote) {
         'folders',
         'folderInfo',
         'shelfOrder',
+        'notebooks',
     ]) {
         function index(data) {
             return new Map(

@@ -15,14 +15,26 @@ await socket.start()
 let db
 try {
     const files = unzipSync(await readFile(new URL('../dist/StudyFlow-FC.zip', import.meta.url)))
-    assert(files['server.mjs'])
+    assert(files['server.mjs'] && files['admin.html'])
     for (const [name, data] of Object.entries(files)) {
-        assert(!/\.env|pglite|admin\.html|test\.mjs/.test(name))
+        assert(!/\.env|pglite|test\.mjs/.test(name))
         const file = join(work.path, name)
         await mkdir(dirname(file), { recursive: true })
         await writeFile(file, data)
     }
     const moduleFile = (name) => import(pathToFileURL(join(work.path, name + '.mjs')).href)
+    const { service } = await moduleFile('api')
+    const checkServer = service({}, {}, fetch).listen(0, '127.0.0.1')
+    await new Promise((resolve) => checkServer.once('listening', resolve))
+    try {
+        const base = 'http://127.0.0.1:' + checkServer.address().port
+        const html = await (await fetch(base + '/admin')).text()
+        assert(html.includes('手机') || html.includes('检查部署'))
+        assert(!html.includes('/* SCRIPT */'))
+        assert.equal((await (await fetch(base + '/health')).json()).database, 'missing')
+    } finally {
+        checkServer.close()
+    }
     const { database } = await moduleFile('db')
     const { issue, redeem } = await moduleFile('members')
     const [host, port] = socket.getServerConn().split(':')

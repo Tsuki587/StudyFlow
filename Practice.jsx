@@ -1,3 +1,4 @@
+import { Grader } from './Tutor'
 import { Pad } from './Drawing'
 import { MathText, Pictures } from './Documents'
 import { useEffect, useState, useRef } from 'react'
@@ -51,7 +52,7 @@ function Choices({ q, item, locked, show, change }) {
         return (
             <button key={idx} disabled={locked} className={'option ' + style} onClick={() => pick(v)}>
                 <b>{letters[i]}</b>
-                {(!q.paper||q.type===2) && <MathText text={q.opts[idx]} />}
+                {(!q.paper || q.type === 2) && <MathText text={q.opts[idx]} />}
             </button>
         )
     })
@@ -71,7 +72,11 @@ function useSwipe(run, enabled, step) {
         moved.current = false
         if (!enabled || contacts.current.size !== 1 || e.pointerType !== 'touch' || !e.isPrimary) return
         const panel = e.target.closest('.scroll')
-        if (!panel || e.target.closest('textarea, input, select, canvas, button:not(.option), .katex-display')) return
+        if (
+            !panel ||
+            e.target.closest('textarea, input, select, canvas, button:not(.option), .katex-display')
+        )
+            return
 
         // 距离取题面宽度的一成，窄分屏和全屏分别限制到 48 和 96 个 CSS 像素。
         const distance = Math.min(96, Math.max(48, panel.clientWidth / 10))
@@ -184,8 +189,14 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
         setAnnotate(false)
         save()
     }
-    function grade(ok) {
-        db.logs.push(record(run, item, ok))
+    function grade(ok, score) {
+        if (log) {
+            log.ok = ok
+            log.acceptedScore = score
+            save()
+            return
+        }
+        db.logs.push({ ...record(run, item, ok), acceptedScore: score })
         if (run.prefs.auto && !last && ok) {
             setAuto(true)
         }
@@ -328,6 +339,15 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                                 <p>
                                     <MathText text={q.why || '暂无解析'} />
                                 </p>
+                                {!read && !exam && q.type >= 4 && (
+                                    <Grader
+                                        key={item.id}
+                                        q={q}
+                                        item={log || item}
+                                        save={save}
+                                        apply={(score) => grade(score >= 60, score)}
+                                    />
+                                )}
                                 {log && q.type === 3 && (
                                     <button
                                         className="soft"
@@ -342,6 +362,18 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                             </article>
                         )}
                         <div className="line wrap">
+                            {!exam && (
+                                <button
+                                    onClick={() =>
+                                        open('notebook', {
+                                            q,
+                                            lines: page ? item.sheets[page - 1] : item.ink,
+                                        })
+                                    }
+                                >
+                                    本题笔记
+                                </button>
+                            )}
                             <button onClick={() => open('history', q)}>
                                 <History />
                                 历史记录 ({history.length})

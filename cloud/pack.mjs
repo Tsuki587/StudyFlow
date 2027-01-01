@@ -18,7 +18,7 @@ const html = (await readFile('admin.html', 'utf8'))
 await writeFile('../dist/StudyFlow-Admin.html', html)
 
 // 白名单组装上传包，不打包开发依赖、测试文件、管理页面和本机环境变量。
-const files = {}
+const files = { 'admin.html': new TextEncoder().encode(html) }
 async function add(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
         const path = dir + '/' + entry.name
@@ -36,6 +36,7 @@ for (const name of [
     'auth.mjs',
     'api.mjs',
     'ai.mjs',
+    'tutor.mjs',
     'package.json',
     'package-lock.json',
 ])
