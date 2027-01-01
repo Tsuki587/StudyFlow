@@ -1,4 +1,4 @@
-# StudyFlow 0.6.4
+# StudyFlow 0.6.5
 
 ## 在 iQOO Pad5 上使用
 
@@ -110,7 +110,7 @@ Android 客户端支持应用内检测新版本、下载校验并唤起系统安
 - **发布新版本**：
   1. 同步递增 `package.json` 的 `version` 与 `android/AndroidManifest.xml` 的 `versionCode`、`versionName`。
   2. 保持使用同一把 `.signing/studyflow.p12` 密钥执行 `npm run build` 与 `./android/build.ps1`，生成 `dist/StudyFlow.apk` 与 `dist/StudyFlow.apk.sha256`。
-  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.6.4`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
+  3. 在 GitHub 仓库与 Gitee 镜像仓库各创建一个 Release（tag 如 `v0.6.5`，非草稿/预发布），分别上传 `StudyFlow.apk` 与 `StudyFlow.apk.sha256`。
 - **安全校验**：下载仅允许 HTTPS（允许最多 5 次 HTTPS 重定向，不附带授权头）；安装前校验 SHA-256、`cn.tsuki.studyflow` 包名、更高 `versionCode` 以及与当前已安装应用完全一致的签名证书。首次升级时需在系统设置中允许 StudyFlow 安装未知应用一次。
 
 ## 构建和验证
