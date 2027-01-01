@@ -21,9 +21,7 @@ const env = {
     AI_URL: 'https://example.org/chat',
     AI_KEY: aiKey,
     AI_MODEL: 'demo',
-    AI_EXTRA: JSON.stringify([
-        { name: 'glm-4.6v-flash', url: 'https://example.org/chat', key: aiKey },
-    ]),
+    AI_EXTRA: JSON.stringify([{ name: 'glm-4.6v-flash', url: 'https://example.org/chat', key: aiKey }]),
     INPUT_PRICE: '2',
     OUTPUT_PRICE: '4',
     FREE_CALLS: '1',
@@ -31,23 +29,26 @@ const env = {
 let user
 let answer = '正确'
 let count = 0
+let last
 async function upstream(url, options) {
     if (url.endsWith('/device/code'))
         return Response.json({ device_code: 'internal', user_code: 'TEST', interval: 0.001, expires_in: 60 })
     if (url.endsWith('/access_token')) return Response.json({ access_token: 'github' })
     if (url.endsWith('/user')) return Response.json(user)
-    assert.equal(url, env.AI_URL)
+    assert.equal(url, env.AI_PRESET ? 'https://open.bigmodel.cn/api/paas/v4/chat/completions' : env.AI_URL)
     assert.equal(options.headers.Authorization, 'Bearer ' + env.AI_KEY)
     const body = JSON.parse(options.body)
-    assert.ok(['demo', 'glm-4.6v-flash'].includes(body.model))
+    last = body
     const image = body.messages.some(
         (message) =>
             Array.isArray(message.content) && message.content.some((part) => part.type === 'image_url'),
     )
-    assert.equal(body.thinking?.type, image && body.model === 'glm-4.6v-flash' ? 'disabled' : undefined)
+    assert.equal(body.thinking?.type, body.model === 'demo' ? undefined : 'disabled')
+    if (env.AI_PRESET) assert.equal(image, body.model === 'glm-4.6v-flash')
     count++
     await sleep(40)
     if (answer === 'fail') throw Error(env.AI_KEY)
+    if (typeof answer === 'number') return Response.json({ message: env.AI_KEY }, { status: answer })
     return Response.json({
         choices: [{ message: { content: answer } }],
         usage: { prompt_tokens: 100, completion_tokens: 10 },
@@ -168,6 +169,68 @@ try {
         picture: 'data:image/jpeg;base64,/9j/AA==',
     })
     assert.equal(imageGrade.content.score, 88)
+    // 模拟从旧单模型配置切换到智谱预设。旧 grade 选择不能让纯文字流入视觉模型。
+    env.AI_PRESET = 'glm-free'
+    delete env.AI_URL
+    delete env.AI_MODEL
+    assert.equal((await (await fetch(host + '/health')).json()).ai, true)
+    const config = await call('admin/overview', admin)
+    assert.equal(config.routes.grade, 'glm-4.7-flash')
+    assert.equal(config.routes.handwriting, 'glm-4.6v-flash')
+    assert.equal(config.routes.recognize, 'glm-4.5-flash')
+    await call('admin/route', admin, { task: 'chat', model: 'glm-4.6v-flash' }, 400)
+    await call('admin/route', admin, { task: 'formula', model: 'glm-4.7-flash' }, 400)
+    await call('ai', admin, grade())
+    assert.equal(last.model, 'glm-4.7-flash')
+    const picture = 'data:image/jpeg;base64,/9j/AA=='
+    await call('ai', admin, { ...grade(), picture })
+    assert.equal(last.model, 'glm-4.6v-flash')
+    assert.equal(last.messages.at(-1).content[0].image_url.url, '/9j/AA==')
+    assert.equal(last.messages.at(-1).content.at(-1).text, '解法与作答')
+    answer = '[{"id":1,"text":"加法","type":0,"opts":["3","4"],"answer":"B","why":"加法"}]'
+    await call('ai', admin, bank())
+    assert.equal(last.model, 'glm-4.7-flash')
+    for (const task of ['generate', 'recognize']) {
+        await call('ai', admin, { ...ai(), task, count: 1 })
+        assert.equal(last.model, config.routes[task])
+    }
+    const formula = () => ({ task: 'formula', request: randomUUID(), images: [picture], type: 0, options: 2 })
+    await call('ai', admin, { ...formula(), images: ['https://example.org/image'] }, 400)
+    const before = (await me()).balance
+    answer = '{"type":0,"text":"题目","opts":["1"]}'
+    await call('ai', member, formula(), 502)
+    assert.equal((await me()).balance, before)
+    answer = JSON.stringify({ type: 0, text: '题目', opts: ['1', '2'], answer: 'A' })
+    assert.deepEqual((await call('ai', member, formula())).content, {
+        type: 0,
+        text: '题目',
+        opts: ['1', '2'],
+        ai: true,
+    })
+    assert.equal(last.model, 'glm-4.6v-flash')
+    assert.equal((await me()).balance, before - 1)
+    answer = '测试成功'
+    await call('ai', admin, ai())
+    assert.equal(last.model, 'glm-4.7-flash')
+    await call('admin/route', admin, { task: 'chat', model: 'glm-4.5-flash' })
+    await call('ai', admin, ai())
+    assert.equal(last.model, 'glm-4.5-flash')
+    for (const [status, reason] of [
+        [401, 'auth'],
+        [429, 'limit'],
+        [504, 'timeout'],
+    ]) {
+        answer = status
+        const reply = await fetch(host + '/api/ai', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + admin },
+            body: JSON.stringify(ai()),
+        })
+        assert.equal(reply.status, 502)
+        assert.equal(reply.headers.get('X-StudyFlow-AI'), reason)
+        assert(!(await reply.text()).includes(aiKey))
+    }
+    console.log('PASS 智谱三模型、旧分配迁移、图文分流、题图退款与错误分类')
     await call('logout', member)
     await call('me', member, {}, 401)
     await db.q('UPDATE sessions SET expires=0')

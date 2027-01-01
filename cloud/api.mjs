@@ -3,7 +3,8 @@ import { createServer } from 'node:http'
 import { check } from './db.mjs'
 import { start, poll, authenticate } from './auth.mjs'
 import { dashboard, profile, manage, redeem } from './members.mjs'
-import { complete, recover, routing } from './ai.mjs'
+import { complete, recover } from './ai.mjs'
+import { routing, models } from './models.mjs'
 import { plans, tasks } from './plans.mjs'
 
 // 所有接口都用 JSON POST，鉴权只认 Bearer，不读取 Cookie 或客户端声明的账号。
@@ -75,6 +76,7 @@ export function service(db, env, send) {
                 )
                 res.setHeader('Access-Control-Allow-Origin', origin)
                 res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+                res.setHeader('Access-Control-Expose-Headers', 'X-StudyFlow-AI')
                 res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS')
                 res.setHeader('Vary', 'Origin')
             }
@@ -90,7 +92,7 @@ export function service(db, env, send) {
                         database: configured ? 'ok' : 'missing',
                         github: !!env.GITHUB_CLIENT_ID,
                         admin: env.ADMIN_SECRET?.length >= 20,
-                        ai: !!(env.AI_KEY && env.AI_MODEL && env.AI_URL),
+                        ai: models(env).length > 0,
                     }),
                 )
             }
@@ -102,6 +104,7 @@ export function service(db, env, send) {
             res.end(JSON.stringify(result))
         } catch (error) {
             const status = error.message === 'StudyFlow' ? error.status : 500
+            if (status === 502 && error.reason) res.setHeader('X-StudyFlow-AI', error.reason)
             if (status === 500) console.error('请求失败', error.name, String(error.code || '').slice(0, 20))
             res.writeHead(status).end(JSON.stringify({ status }))
         }

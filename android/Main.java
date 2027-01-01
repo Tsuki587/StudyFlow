@@ -155,6 +155,7 @@ public class Main extends Activity {
             }
         }
         String response = new JSONObject().put("status",status).put("text",text.toString())
+            .put("reason",c.getHeaderField("X-StudyFlow-AI"))
             .put("tag",c.getHeaderField("ETag")).toString();
         c.disconnect();
         return response;

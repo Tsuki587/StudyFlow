@@ -82,7 +82,8 @@ details{padding:10px 0;border-top:1px solid #e1e8f4}summary{cursor:pointer;font-
 <tr><td>GITHUB_CLIENT_ID</td><td><code>Ov23liOIqqco0Wcrrpqe</code>。这是已有 StudyFlow OAuth 应用的公开 ID。到 <a href="https://github.com/settings/developers">GitHub OAuth Apps</a> 确认已启用 Device Flow。无需 Client Secret。</td></tr>
 <tr><td>ADMIN_SECRET</td><td>密码管理器生成的独立随机口令，至少 20 位，建议 32 位以上。保存在你自己的密码管理器。</td></tr>
 <tr><td>WEB_ORIGIN</td><td>运营后台的 HTTPS 域名，如 <code>https://study.example.com</code>，末尾不加斜杠和路径。只用本机 HTML 时可暂不填。正式手机网页必须填。</td></tr>
-<tr><td>AI_URL</td><td>OpenAI 兼容 Chat Completions 的完整 HTTPS 请求地址，例 <code>https://api.deepseek.com/chat/completions</code>。不填查询串或密钥。</td></tr>
+<tr><td>AI_PRESET</td><td>智谱免费模型填 <code>glm-free</code>，只需另填 AI_KEY。启用后使用智谱标准 API，忽略 AI_URL、AI_MODEL、AI_EXTRA 和单价配置。自定义部署不填此项。</td></tr>
+<tr><td>AI_URL</td><td>自定义服务用 OpenAI 兼容 Chat Completions 的完整 HTTPS 请求地址，例 <code>https://api.deepseek.com/chat/completions</code>。不填查询串或密钥。</td></tr>
 <tr><td>AI_MODEL</td><td>服务商后台已开通的准确模型 ID。首次连接可先不填 AI 三项，先验证登录和兑换。</td></tr>
 <tr><td>AI_KEY</td><td>用于云端模型的 API Key 原文，不加 Bearer 前缀。先在供应商处设置消费上限。</td></tr>
 <tr><td>FREE_CALLS</td><td>可选。默认 10，每个首次登录的 GitHub 账号赠送一次。填 0 关闭新赠送。旧账号余额不变。</td></tr>
@@ -96,7 +97,8 @@ details{padding:10px 0;border-top:1px solid #e1e8f4}summary{cursor:pointer;font-
 <h2>04　用手机发码，让平板兑换</h2>
 <ol>
 <li>正式域名绑定后，手机浏览器访问 <code>https://你的正式域名/admin</code>，可添加到主屏幕。电脑也可使用本机后台文件。页面会提示输入管理口令，再以 Tsuki587 完成 GitHub 设备授权。仅数字 ID 238653660 可进入。不要批准来源不明的设备码。</li>
-<li>「云端 AI」里按任务选模型并保存。手写批改要给「主观题批改」选支持图片输入的模型，否则只批改文字。公式图片转 LaTeX 仍用 App 自配视觉模型。使用智谱 GLM-4.6V 系列时，含图片的云端请求会自动传入 thinking.type=disabled。</li>
+<li>新版后台点「云端 AI → 测试云端问答」，确认收到回复，再试一题手写批改。智谱预设使用 <a href="https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash">GLM-4.7-Flash</a> 讲解、出题和文字批改，<a href="https://docs.bigmodel.cn/cn/guide/models/free/glm-4.5-flash">GLM-4.5-Flash</a> 识别题库文字。两者可按任务切换。带图手写批改和题图转 LaTeX 仅用 <a href="https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash">GLM-4.6V-Flash</a>。三者关闭深度思考。免费范围和限流以智谱为准，不自动转付费模型。</li>
+<li>升级已有函数时仅上传新 ZIP，保留数据库、网络、GitHub 与管理口令。更新 AI_PRESET、AI_KEY 后重新部署并打开新版后台文件。无须重新建表。自定义服务请为手写和题图分别指定支持图片的模型。</li>
 <li>「兑换码」选套餐、张数、兑换期限，点生成。先下载 Excel 妥善保存，切换页面、会话超时或刷新可能丢失明码。按尾号复制单张卡，人工确认收款后私下发给用户。过期或作废的卡不能兑换。不要把卡发到公开 Issue。</li>
 <li>用户打开「个人中心」，用 GitHub 登录或给本机邮箱绑定 GitHub。进入「会员中心 → 查看权益」，填同一服务地址并再次授权，确认绑定的用户名后粘贴兑换码。换设备用同一 GitHub ID 和同一服务连接即可。题库用 WebDAV 或完整备份迁移。</li>
 <li>若需手动开通，用户要先连接会员中心。在后台「会员管理」搜索 GitHub 数字 ID，核对账号后开通、续期或取消。取消会撤销当前和待生效会员的附带额度，保留单独购买的加量包。</li>

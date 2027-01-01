@@ -35,7 +35,7 @@ export function useModel(task) {
                 {picker}
                 {id === hosted && (
                     <small className="cloudNotice">
-                        发送后，所选文字及上下文将交给 {connected()?.host} 和上游模型。每次成功请求消耗 1
+                        发送后，所选内容及上下文将交给 {connected()?.host} 和上游模型。每次成功请求消耗 1
                         次，批量处理每批最多 10 题。
                     </small>
                 )}

@@ -1,3 +1,4 @@
+import { reasons } from './cloud/reasons.mjs'
 import { update } from 'idb-keyval'
 import { request } from './network'
 
@@ -29,6 +30,7 @@ export async function rememberCloud(identity, value) {
 }
 
 const errors = {
+    0: '设备未收到云端响应，请检查网络并刷新权益核对扣次。',
     400: '请检查提交的内容。',
     401: '会员授权已失效，请重新连接。',
     402: '云端 AI 次数不足，请兑换或使用自配模型。',
@@ -37,17 +39,22 @@ const errors = {
     410: '设备码已失效，请重新授权。',
     413: '内容过长，请缩短文本或减少题目。',
     429: '请求频繁或上一笔仍在处理，请稍后重试。',
-    503: '云端服务尚未配置完成。',
+    500: '云端处理失败（500），请联系管理员查看函数日志。',
+    503: '云端服务尚未配置完成或暂不可用（503）。',
+    504: '云端请求超时（504），请稍后刷新权益核对扣次。',
 }
 
 // 原生和网页共用相同的状态码，云端令牌始终只发往登录时确认的 HTTPS 服务。
 export async function cloudPost(session, path, payload = {}) {
     const auth = session.token ? 'Bearer ' + session.token : ''
     const res = await request(session.host + '/api/' + path, 'POST', auth, JSON.stringify(payload), '')
-    if (res.status === 502)
-        throw Error(path === 'ai' ? '模型请求失败或格式错误，本次已退回。' : 'GitHub 授权服务暂不可用。')
+    if (res.status === 502) {
+        if (path !== 'ai') throw Error('GitHub 授权服务暂不可用。')
+        const message = reasons.get(res.reason)
+        throw Error(message ? message + '本次未扣次数。' : '云端 AI 请求失败（502），请刷新权益核对扣次。')
+    }
     if (res.status === 409 && path === 'ai') throw Error('本次请求已处理，请勿重复发送。')
-    if (res.status !== 200) throw Error(errors[res.status] || '云端连接异常，请刷新会员中心核对结果。')
+    if (res.status !== 200) throw Error(errors[res.status] || '云端连接异常（' + res.status + '），请刷新权益。')
     return JSON.parse(res.text)
 }
 
@@ -57,7 +64,6 @@ export function premium() {
 }
 
 export function cloudAsk(messages, task, count) {
-    if (messages.some((m) => Array.isArray(m.content))) throw Error('公式识图请选用支持图片的自配模型。')
     return cloudTask({ messages, task, count })
 }
 

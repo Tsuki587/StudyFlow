@@ -36,6 +36,8 @@ for (const name of [
     'auth.mjs',
     'api.mjs',
     'ai.mjs',
+    'models.mjs',
+    'formula.mjs',
     'tutor.mjs',
     'package.json',
     'package-lock.json',

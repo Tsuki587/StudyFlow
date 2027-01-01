@@ -59,7 +59,12 @@ export async function request(url, method, auth, body, tag) {
         credentials: 'omit',
         cache: 'no-store',
     })
-    return { status: response.status, text: await response.text(), tag: response.headers.get('ETag') }
+    return {
+        status: response.status,
+        text: await response.text(),
+        tag: response.headers.get('ETag'),
+        reason: response.headers.get('X-StudyFlow-AI'),
+    }
 }
 // 以最后成功同步的数据为共同基线。独立增加的题和作答并集保留，
 // 同一条记录双端修改时，先保留两份快照，再由用户决定冲突项的取舍。

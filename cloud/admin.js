@@ -1,4 +1,5 @@
 import { workbook } from './excel.js'
+import { reasons } from './reasons.mjs'
 
 const el = (id) => document.getElementById(id)
 const nav = [...document.querySelectorAll('nav button')]
@@ -32,8 +33,11 @@ async function post(path, data = {}) {
         body: JSON.stringify(data),
         credentials: 'omit',
         redirect: 'error',
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(path === 'ai' ? 90000 : 30000),
     })
+    if (path === 'ai' && res.status === 502) {
+        throw Error(reasons.get(res.headers.get('X-StudyFlow-AI')) || '模型请求失败（502），请查看函数日志。')
+    }
     if (res.status === 401) location.reload()
     if (!res.ok)
         throw Error(
@@ -232,8 +236,15 @@ el('grant').onsubmit = run(async () => {
 function ai(data) {
     const rows = Object.entries(data.tasks).map(([task, name]) => {
         const select = document.createElement('select')
-        for (const m of data.models) select.add(new Option(m.name + ' · ' + m.host, m.name))
+        for (const m of data.models) {
+            if (m.tasks && !m.tasks.includes(task)) continue
+            const label = data.preset === 'glm-free' ? m.name : m.name + ' · ' + m.host
+            select.add(new Option(label, m.name))
+        }
         if (data.routes[task]) select.value = data.routes[task]
+        if (select.length === 1 && data.preset === 'glm-free') {
+            return [name, select.options[0].text, '按图片自动选择']
+        }
         const save = button('保存', () => change('route', { task, model: select.value }))
         return [name, select, save]
     })
@@ -287,10 +298,13 @@ async function refresh() {
     el('note').textContent = [
         '最近 200 条匹配记录，明码仅生成时可见。',
         '最近 100 个匹配账号，可输入 GitHub 数字 ID 查找。',
-        '上游地址和密钥在 FC 环境变量中配置。模型调整后请在这里更新任务分配。',
+        data.preset === 'glm-free'
+            ? '智谱免费模型 · 文字任务可切换模型。带手写图的批改和公式识图自动使用 GLM-4.6V-Flash。'
+            : '上游地址和密钥在 FC 环境变量中配置。模型调整后请在这里更新任务分配。',
     ][tab]
     el('issue').hidden = tab !== 0
     el('usage').hidden = tab !== 2
+    el('probe').hidden = tab !== 2
     el('search').hidden = tab === 2
     ;[cards, people, ai][tab](data)
 }
@@ -303,6 +317,22 @@ nav.forEach(
             await refresh()
         })),
 )
+// 与 App 共用同一个问答接口和统计口径，测试按钮不会读取或显示服务商凭证。
+el('tryChat').onclick = run(async () => {
+    const result = el('chatResult')
+    result.textContent = '正在等待模型回复…'
+    try {
+        const reply = await post('ai', {
+            task: 'chat',
+            request: crypto.randomUUID(),
+            messages: [{ role: 'user', content: '请只回复 StudyFlow 测试成功' }],
+        })
+        result.textContent = '模型已回复 · ' + reply.content
+    } catch (error) {
+        result.textContent = error.message
+    }
+    await refresh()
+})
 el('refresh').onclick = run(refresh)
 el('search').onsubmit = run(refresh)
 el('plan').onchange = () => {

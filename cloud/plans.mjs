@@ -10,7 +10,9 @@ export const plans = {
 
 export const tasks = {
     bank: '一键生成题库',
-    grade: '主观题批改',
+    grade: '文字批改',
+    handwriting: '手写批改',
+    formula: '题图转 LaTeX',
     chat: '助手与讲解',
     recognize: '题库识别',
     generate: '出题与补全',

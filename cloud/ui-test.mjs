@@ -23,7 +23,7 @@ const env = {
     GITHUB_CLIENT_ID: 'client',
     AI_URL: 'https://example.org/chat',
     AI_KEY: randomUUID(),
-    AI_MODEL: 'demo',
+    AI_PRESET: 'glm-free',
 }
 let user = { id: owner, login: 'Tsuki587' }
 async function upstream(url, options) {
@@ -117,6 +117,11 @@ try {
     await show('操作已保存')
     await click('云端 AI')
     await show('助手与讲解')
+    await click('测试云端问答')
+    await show('模型已回复 · 已收到云端问题')
+    await show('手写批改')
+    assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+    await snap('admin-glm')
     await click('退出登录')
     await page.locator('#login').waitFor()
     await page.setViewportSize({ width: 1280, height: 800 })

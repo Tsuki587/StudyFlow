@@ -1,52 +1,8 @@
 import { tutorPrompt, tutorResult } from './tutor.mjs'
 import { check, owner, limit } from './db.mjs'
 import { tasks } from './plans.mjs'
-
-// 只允许部署者在 FC 环境变量中指定上游。后台只能选择已配置的模型。
-function models(env) {
-    if (!env.AI_URL || !env.AI_MODEL || !env.AI_KEY) return []
-    const list = [
-        {
-            url: env.AI_URL,
-            name: env.AI_MODEL,
-            key: env.AI_KEY,
-            input: env.INPUT_PRICE,
-            output: env.OUTPUT_PRICE,
-        },
-        ...JSON.parse(env.AI_EXTRA || '[]'),
-    ]
-    check(new Set(list.map((p) => p.name)).size === list.length, 503)
-    for (const p of list) {
-        const url = new URL(p.url)
-        check(
-            url.protocol === 'https:' && !url.username && !url.password && !url.search && p.name && p.key,
-            503,
-        )
-    }
-    return list
-}
-
-export async function routing(q, env, data) {
-    const list = models(env)
-    if (data) {
-        check(Object.hasOwn(tasks, data.task) && list.some((p) => p.name === data.model), 400)
-        await q(
-            `INSERT INTO routes VALUES ($1,$2) ON CONFLICT(task) DO UPDATE SET model=$2`,
-            data.task,
-            data.model,
-        )
-    }
-    const routes = await q('SELECT * FROM routes')
-    return {
-        models: list.map((p) => ({
-            name: p.name,
-            host: new URL(p.url).host,
-            input: p.input,
-            output: p.output,
-        })),
-        routes: Object.fromEntries(routes.map((row) => [row.task, row.model])),
-    }
-}
+import { selectModel } from './models.mjs'
+import { formulaPrompt, formulaResult, kinds } from './formula.mjs'
 
 // 持用户行锁完成预扣和去重，调用外部模型时释放连接。中断的预扣由下一次请求回收。
 export async function recover(db, uid) {
@@ -147,7 +103,7 @@ function valid(text, data) {
     })
 }
 
-const isTutor = (task) => task === 'bank' || task === 'grade'
+const isTutor = (task) => task === 'bank' || task === 'grade' || task === 'handwriting'
 function prepare({ task, messages, count }) {
     check(task === 'chat' || (Number.isInteger(count) && count >= 0 && count <= 10), 400)
     check(
@@ -163,43 +119,88 @@ function prepare({ task, messages, count }) {
     return prompt
 }
 
+// 根据实际图片内容区分手写与文字批改。老版本 App 提交的两类请求都叫 grade。
+function promptFor(data) {
+    if (isTutor(data.task)) return tutorPrompt(data)
+    if (data.task !== 'formula') return prepare(data)
+    const { images, type } = data
+    check(Number.isInteger(type) && kinds[type], 400)
+    check(Array.isArray(images) && images.length, 400)
+    for (const image of images) {
+        check(typeof image === 'string' && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image), 400)
+    }
+    return formulaPrompt(data)
+}
+
+// 仅将固定分类传回客户端。供应商原文可能带密钥、题目或账号信息。
+function failure(error, status) {
+    if (error.name === 'TimeoutError' || status === 504) return 'timeout'
+    if (!status) return 'network'
+    if (status === 401 || status === 403) return 'auth'
+    if (status === 429) return 'limit'
+    if (status === 400 || status === 404) return 'model'
+    if (status === 200) return 'format'
+    return 'upstream'
+}
+
+// 使用标准 Chat Completions。智谱 Flash 关闭长思考，给 FC 和 Android 留出回传时间。
+// https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash
+function options(model, prompt, preset) {
+    const body = { model: model.name, messages: prompt, max_tokens: 4096 }
+    const flash = /^glm-4\.(5|7|6v)-flash$/i.test(model.name)
+    const image = prompt.some((m) => Array.isArray(m.content))
+    if (flash || (image && /^glm-4\.6v/i.test(model.name))) body.thinking = { type: 'disabled' }
+    // 智谱 Base64 示例把原始编码置于 image_url.url。保留跨页顺序，最后附文字说明。
+    // 自配兼容服务继续使用带 MIME 类型的 data URL。
+    if (image && preset === 'glm-free') {
+        const user = prompt.at(-1)
+        const text = user.content.filter((part) => part.type === 'text')
+        const parts = user.content.filter((part) => part.type === 'image_url')
+        user.content = parts.map((part) => ({
+            type: 'image_url',
+            image_url: { url: part.image_url.url.slice('data:image/jpeg;base64,'.length) },
+        }))
+        user.content.push(...text)
+    }
+    return {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(75000),
+        headers: { Authorization: 'Bearer ' + model.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    }
+}
+
+// 按原任务核对结果，题图和会员任务返回结构化字段。格式不合格走同一笔退款。
+function parse(choice, data) {
+    check(choice.finish_reason !== 'length', 502)
+    const text = choice.message.content
+    if (data.task === 'formula') return formulaResult(text, data)
+    if (isTutor(data.task)) return tutorResult(text, data)
+    check(valid(text, data), 502)
+    return text
+}
+
 export async function complete(db, uid, data, env, send) {
     const { task, request } = data
     check(Object.hasOwn(tasks, task) && typeof request === 'string' && /^[\w-]{12,80}$/.test(request), 400)
-    const prompt = isTutor(task) ? tutorPrompt(data) : prepare(data)
-    const [route] = await db.q('SELECT model FROM routes WHERE task=$1', task)
-    const list = models(env)
-    const model = route ? list.find((p) => p.name === route.model) : list[0]
-    check(model, 503)
+    if (task === 'grade' || task === 'handwriting') {
+        data = { ...data, task: data.picture ? 'handwriting' : 'grade' }
+    }
+    const prompt = promptFor(data)
+    const model = await selectModel(db.q, env, data.task)
     await reserve(db, uid, data, model.name)
-    let result, content
+    let reply, result, content
     try {
-        const body = { model: model.name, messages: prompt, max_tokens: 4096 }
-        // GLM-4.6V 系列默认开启思考模式；识图批改不需要深度思考。
-        // 按智谱官方文档在含图片的请求中关闭，避免长推理拖慢批改。
-        const image = prompt.some(
-            (message) =>
-                Array.isArray(message.content) &&
-                message.content.some((part) => part.type === 'image_url'),
-        )
-        if (image && /^glm-4\.6v/i.test(model.name)) body.thinking = { type: 'disabled' }
-        const reply = await send(model.url, {
-            method: 'POST',
-            redirect: 'error',
-            signal: AbortSignal.timeout(75000),
-            headers: { Authorization: 'Bearer ' + model.key, 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-        })
+        reply = await send(model.url, options(model, prompt, env.AI_PRESET))
         check(reply.ok, 502)
         result = await reply.json()
-        const choice = result.choices[0]
-        check(choice.finish_reason !== 'length', 502)
-        content = choice.message.content
-        if (isTutor(task)) content = tutorResult(content, data)
-        else check(valid(content, data), 502)
-    } catch {
+        content = parse(result.choices[0], data)
+    } catch (error) {
         await settle(db, uid, request, model, false, result?.usage)
-        check(false, 502)
+        const reason = failure(error, reply?.status)
+        console.error('AI 请求失败', data.task, reason, reply?.status)
+        throw Object.assign(Error('StudyFlow'), { status: 502, reason })
     }
     await settle(db, uid, request, model, true, result.usage)
     return { content }
