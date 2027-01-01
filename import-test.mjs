@@ -87,6 +87,7 @@ try {
         if (Array.isArray(data.messages[1].content)) {
             const content = data.messages[1].content
             assert.equal(content[0].type, 'text')
+            assert.equal(data.thinking?.type, 'disabled')
             assert.ok(
                 content.some(
                     (part) => part.type === 'image_url' && part.image_url.url.startsWith('data:image/'),
@@ -170,7 +171,7 @@ try {
     await click('设置')
     await click('AI 讲解')
     await page.getByLabel('完整接口地址').fill('https://model.invalid/test')
-    await page.getByLabel('模型名称').fill('test')
+    await page.getByLabel('模型名称').fill('glm-4.6v-flash')
     await click('保存服务设置')
     await start()
     await click('混合识别')
