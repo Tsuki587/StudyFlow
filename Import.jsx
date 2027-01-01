@@ -9,6 +9,9 @@ import { Glass } from './Glass'
 import { extract, prepare } from './extract'
 import { parseQuestions, review, matchAnswers } from './question-parser'
 import { recognizeBatch } from './recognition'
+import { recognizeFormula } from './formula'
+import { formulaOnly } from './math-detect'
+import { cropSource } from './layout'
 import './intake.css'
 
 export function Editor({ q, edit, remove, pages = [] }) {
@@ -385,6 +388,31 @@ export function Importer({ db, save, open, path }) {
         if (indices.length) focus(indices[0])
         setMsg('AI 已整理 ' + indices.length + ' 题，请与左侧原文逐题核对。')
     }
+    async function convertFormulas() {
+        const indices = list.map((q, i) => (formulaOnly(q) ? i : -1)).filter((i) => i >= 0)
+        const output = [...list]
+        for (const [order, n] of indices.entries()) {
+            setMsg('公式识图 ' + (order + 1) + ' / ' + indices.length)
+            const q = list[n]
+            const images = q.images?.length
+                ? q.images
+                : await Promise.all((q.source?.regions || []).map((part) => cropSource(part.page, part)))
+            const result = await recognizeFormula(reader.id, images)
+            output[n] = {
+                ...q,
+                ...result,
+                answer: result.answer || q.answer,
+                why: result.why || q.why,
+                images: [],
+                paper: false,
+                latex: true,
+            }
+        }
+        remember({ list, index: at || 0 })
+        setList(output)
+        if (indices.length) focus(indices[0])
+        setMsg('已把 ' + indices.length + ' 道公式题转成 LaTeX，请逐题核对。')
+    }
     async function singleAI(raw) {
         const q = { ...current, source: { ...current.source, raw } }
         const result = await recognizeBatch(reader.id, [q], !q.paper && !q.images?.length)
@@ -458,6 +486,7 @@ export function Importer({ db, save, open, path }) {
         if (files.length) task(() => read(files, isKey))
     }
     const aiCount = visible.filter((i) => list[i].source?.raw && (mode === 2 || levels[i] !== 1)).length
+    const formulaCount = list.filter((q) => formulaOnly(q)).length
     return (
         <div className="intake">
             <fieldset disabled={busy}>
@@ -640,11 +669,25 @@ export function Importer({ db, save, open, path }) {
                                 AI 识别 {aiCount} 题
                             </button>
                         )}
+                        {formulaCount > 0 && (
+                            <button
+                                className="soft"
+                                disabled={busy || !reader.id}
+                                onClick={() => task(convertFormulas)}
+                            >
+                                公式转 LaTeX {formulaCount} 题
+                            </button>
+                        )}
                     </div>
                     {(mode === 1 || mode === 2) && (
                         <small>
                             点击后把上方数量的原题文字和已匹配答案发往自配接口，每批最多 10
                             题。识别不补写答案。
+                        </small>
+                    )}
+                    {formulaCount > 0 && (
+                        <small>
+                            公式转 LaTeX 会把公式题的原页截图发送给「题库识别」模型，请使用支持图片输入的模型；电路图和带图题仍保留原卷。
                         </small>
                     )}
                     {current ? (

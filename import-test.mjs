@@ -79,11 +79,40 @@ const word = zipSync({
 })
 await mkdir('preview', { recursive: true })
 let calls = 0
+let visionCalls = 0
 try {
     const url = pathToFileURL(resolve('dist/StudyFlow.html')).href
     await page.route('https://model.invalid/**', (route) => {
-        calls++
         const data = route.request().postDataJSON()
+        if (Array.isArray(data.messages[1].content)) {
+            const content = data.messages[1].content
+            assert.equal(content[0].type, 'text')
+            assert.ok(
+                content.some(
+                    (part) =>
+                        part.type === 'image_url' && part.image_url.url.startsWith('data:image/'),
+                ),
+            )
+            visionCalls++
+            return route.fulfill({
+                json: {
+                    choices: [
+                        {
+                            message: {
+                                content: JSON.stringify({
+                                    text: '计算积分 $\\int_0^1 x^2 dx$',
+                                    type: 0,
+                                    opts: ['1', '2'],
+                                    answer: 'A',
+                                    why: '',
+                                }),
+                            },
+                        },
+                    ],
+                },
+            })
+        }
+        calls++
         const batch = JSON.parse(data.messages[1].content)
         assert.equal(batch.length, 2)
         const result = batch
@@ -167,20 +196,18 @@ try {
     )
     const formulaPdf = await formulaPage.pdf()
     await formulaPage.close()
-    const formulaView = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-    formulaView.setDefaultTimeout(10000)
-    await formulaView.goto(url)
-    await formulaView.getByRole('button', { name: '我的题库' }).click()
-    await formulaView.getByRole('button', { name: '导入题库' }).click()
-    await formulaView.getByPlaceholder('选择或输入科目').fill('公式')
-    await formulaView
-        .locator('input[multiple]')
-        .setInputFiles({ name: '公式.pdf', mimeType: 'application/pdf', buffer: formulaPdf })
-    await formulaView.getByText('确认导入 1 题', { exact: true }).waitFor()
-    await formulaView.locator('.compare img.figure').first().waitFor()
-    assert.equal(await formulaView.locator('.compare input[type=checkbox]').last().isChecked(), true)
-    await formulaView.close()
-    console.log('Word 编号、答案表、双栏 PDF、原卷判分与自配 AI 的乱序响应和撤销通过')
+    await close()
+    await start()
+    await upload('公式.pdf', formulaPdf, 1)
+    await page.locator('.compare img.figure').first().waitFor()
+    assert.equal(await page.locator('.compare input[type=checkbox]').last().isChecked(), true)
+    await click('公式转 LaTeX 1 题')
+    await page.getByText('已把 1 道公式题转成 LaTeX，请逐题核对。', { exact: true }).waitFor()
+    assert.equal(visionCalls, 1)
+    assert.match(await field('题干').inputValue(), /\\int_0\^1/)
+    assert.equal(await page.locator('.compare img.figure').count(), 0)
+    assert.equal(await page.locator('.edit .katex-error').count(), 0)
+    console.log('Word 编号、答案表、双栏 PDF、原卷判分、公式转 LaTeX 与自配 AI 的乱序响应和撤销通过')
 } catch (e) {
     console.log((await page.locator('body').innerText()).slice(-550))
     await page.screenshot({ path: 'preview/import-error.png' })

@@ -4,6 +4,7 @@ import { getDocument } from 'pdfjs-dist/build/pdf.mjs'
 import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs'
 import { pdfRows, regions, cropSource } from './layout'
 import { parseQuestions } from './question-parser'
+import { hasFigure, hasFormula } from './math-detect.js'
 
 globalThis.pdfjsWorker = { WorkerMessageHandler }
 class Maps {
@@ -89,10 +90,6 @@ export async function extract(file, images, pages, scan, layout, report) {
 export async function prepare(rows, key, chapter, images, pages, paper, keepImage) {
     const questions = parseQuestions(rows, key, chapter)
     const boxes = regions(questions)
-    // PDF 的文字层会把积分上下限、分式、上下标拆成零散片段，无法可靠还原公式排版。
-    // 带公式或图形的题直接保留原页截图，练习时显示图片；纯文字题仍保留可编辑文本。
-    const mathLike =
-        /[=<>≤≥≠≈±×÷−+\/√∫∮∑∏∞∂∇^_$]|图\s*(?:\d+|[一二三四五六七八九十]+)|如图|见图|电路|波形/
     for (const q of questions) {
         q.images = []
         function figure(value) {
@@ -119,7 +116,8 @@ export async function prepare(rows, key, chapter, images, pages, paper, keepImag
             q.source.regions.length &&
             q.source.rows.some((row) => row.page) &&
             (q.source.rows.some((row) => row.ocr) ||
-                mathLike.test([q.text, ...q.opts, q.why].join('\n')))
+                hasFormula([q.text, ...q.opts, q.why].join('\n')) ||
+                hasFigure([q.text, ...q.opts, q.why].join('\n')))
         ) {
             q.images = []
             for (const part of q.source.regions) q.images.push(await cropSource(part.page, part))
