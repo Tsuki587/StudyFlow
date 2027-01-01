@@ -45,6 +45,17 @@ dialog:has(.intake .checks) {
     line-height: 1.8;
     background: var(--bg);
 }
+.compare .original > .figure {
+    margin: 0 auto;
+    background: white;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+}
+.question .soft:enabled:hover,
+.intake .soft:enabled:hover {
+    color: var(--blue);
+    background: var(--soft);
+}
 .original .keyText {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -54,6 +65,25 @@ dialog:has(.intake .checks) {
 }
 .compare .edit {
     gap: 8px;
+}
+.formulaPreview {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 16px;
+    line-height: 2;
+    white-space: pre-wrap;
+    overflow-x: auto;
+}
+.formulaOption {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+.formulaOption b {
+    color: var(--blue);
 }
 .compare .stack {
     gap: 12px;

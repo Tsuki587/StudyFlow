@@ -1,6 +1,6 @@
 import { Grader } from './Tutor'
 import { Pad } from './Drawing'
-import { MathText, Pictures } from './Documents'
+import { hasMath, MathText, Pictures } from './Documents'
 import { useEffect, useState, useRef } from 'react'
 import {
     Star,
@@ -120,6 +120,7 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
     const [page, setPage] = useState(0)
     const [paper, setPaper] = useState(pref.paper || 0)
     const [annotate, setAnnotate] = useState(false)
+    const [typeset, setTypeset] = useState(false)
     const [ratio, setRatio] = useState(50)
     const [reveal, setReveal] = useState(-1)
     const [portrait, setPortrait] = useState(() => matchMedia('(orientation: portrait)').matches)
@@ -132,6 +133,9 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
     const box = useRef()
     const item = run.items[run.at]
     const q = db.questions.find((x) => x.id === item.id)
+    // 切换只影响题面，不改题库、选项顺序或作答。题面批注始终对齐原图。
+    const switchable = q.paper && [q.text, ...q.opts].some(hasMath) && !annotate && !item.note.length
+    const formatted = switchable && typeset
     const log = db.logs.find((x) => x.run === run.id && x.id === q.id)
     const exam = run.mode === 6
     const read = run.mode === 2
@@ -307,13 +311,19 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                             <div className="line">
                                 <span className="tag">{types[q.type]}</span>
                                 <small>{q.chapter}</small>
+                                {switchable && (
+                                    <button className="soft" onClick={() => setTypeset(!typeset)}>
+                                        {formatted ? '查看原卷' : '公式排版'}
+                                    </button>
+                                )}
                             </div>
                             <h3>
-                                {run.at + 1}. {q.paper ? '请参照原卷作答' : <MathText text={q.text} />}
+                                {run.at + 1}. {q.paper && !formatted ? '请参照原卷作答' : <MathText text={q.text} />}
                             </h3>
-                            <Pictures q={q} />
+                            {!formatted && <Pictures q={q} />}
                             <Choices
-                                {...{ q, item, show }}
+                                q={formatted ? { ...q, paper: false } : q}
+                                {...{ item, show }}
                                 locked={show}
                                 change={(value) => {
                                     item.value = value

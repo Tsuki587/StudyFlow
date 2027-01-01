@@ -8,6 +8,7 @@ export const providers = {
     自定义: ['', ''],
     硅基流动: ['https://api.siliconflow.cn/v1/chat/completions', 'Qwen/Qwen3-8B'],
     智谱: ['https://open.bigmodel.cn/api/paas/v4/chat/completions', 'glm-4.7-flash'],
+    智谱视觉: ['https://open.bigmodel.cn/api/paas/v4/chat/completions', 'glm-4.6v-flash'],
     DeepSeek: ['https://api.deepseek.com/chat/completions', 'deepseek-flash'],
     阿里云百炼: [
         'https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions',

@@ -284,7 +284,7 @@ export function Insights({ db, groups, bars, open }) {
                     <h2>高频错题</h2>
                     {worst.map(({ q, n }) => (
                         <div className="row" key={q.id}>
-                            <span className="grow">{q.text}</span>
+                            <span className="grow"><MathText text={q.text} /></span>
                             <button className="soft" onClick={() => open('history', q)}>
                                 错 {n} 次
                             </button>

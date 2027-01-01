@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { parseQuestions, matchAnswers, review } from './question-parser.js'
-import { readingOrder, regions } from './layout.js'
+import { pdfRows, readingOrder, regions } from './layout.js'
 import { makeRun } from './model.js'
 
 const exam = `期末复习
@@ -128,6 +128,56 @@ assert.deepEqual(
     ],
 )
 assert.equal(regions(paper).get(paper[1])[0].x, 0.49)
+
+// 模拟文字层将分子提前绘制、四组选项共用基线、幂指数本身又是分式的试卷。
+const view = { height: 800, width: 600, scale: 1, convertToViewportPoint: (x, y) => [x, y] }
+function glyph(str, x, y, height = 12) {
+    return { str, width: (str.length * height) / 2, height, transform: [1, 0, 0, 1, x, y] }
+}
+const mathRows = pdfRows(
+    [
+        glyph('一 填空题', 60, 50),
+        glyph('1. 计算', 55, 90),
+        glyph('x', 145, 82),
+        glyph('y', 145, 98),
+        glyph('二 选择题', 60, 145),
+        glyph('∮', 120, 164),
+        glyph('2. 求值', 55, 180),
+        glyph('z', 152, 172),
+        glyph('π', 152, 188),
+        ...['A.', 'B.', 'C.', 'D.'].flatMap((label, i) => [
+            glyph(label, 60 + i * 125, 220),
+            glyph(String(i + 1), 105 + i * 125, 212),
+            glyph('x+1', 98 + i * 125, 228),
+        ]),
+        glyph('3. 计算', 55, 290),
+        glyph('z', 146, 290),
+        glyph('3', 153, 289, 6),
+        glyph('2', 153.01, 282, 6),
+        glyph('A. 甲 B. 乙', 60, 320),
+    ],
+    view,
+    0,
+)
+const math = parseQuestions(mathRows.map((r) => ({ ...r, page })))
+assert.deepEqual(
+    math.map((q) => q.type),
+    [3, 0, 0],
+)
+assert.ok(math[0].text.includes('\\dfrac{x}{y}'))
+assert.ok(!math[0].source.raw.includes('∮'))
+assert.ok(regions(math).get(math[0])[0].bottom < 145 / view.height)
+assert.ok(math[1].text.includes('\\oint'))
+assert.deepEqual(
+    math[1].opts,
+    [1, 2, 3, 4].map((n) => '$\\dfrac{' + n + '}{x+1}$'),
+)
+assert.ok(math[2].text.includes('z^{\\frac{2}{3}}'))
+assert.ok(math.every((q) => !q.answer && review(q)[0] === 1))
+const system = parseQuestions(
+    ['四、应用题', '4. 解方程组', '\uf8f1', '\uf8f2x+y=2', '\uf8f3x-y=0'].map((text) => ({ page, text })),
+)
+assert.ok(system[0].text.includes('\\begin{cases}x+y=2\\\\x-y=0\\end{cases}'))
 assert.deepEqual(makeRun([{ ...sample[1], paper: true, id: 1 }], 0, { mix: true }).items[0].order, [0, 1, 2])
 
 // 单栏试卷的一行被 PDF 拆成左右片段时，不能因为右半片段以“(1)”开头就误判为双栏。

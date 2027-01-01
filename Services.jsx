@@ -177,7 +177,7 @@ export function Assistant({ db, run, open }) {
     return (
         <>
             {q ? (
-                <p>将附上本题文字、选项和参考答案。{q.text}</p>
+                <p>将附上本题文字、选项和参考答案。<MathText text={q.text} /></p>
             ) : (
                 <label className="line">
                     <input type="checkbox" checked={include} onChange={() => select(!include)} />

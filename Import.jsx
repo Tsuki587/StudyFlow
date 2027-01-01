@@ -15,7 +15,39 @@ import { formulaOnly } from './math-detect'
 import { cropSource } from './layout'
 import './intake.css'
 
-export function Editor({ q, edit, remove, pages = [] }) {
+function FormulaPreview({ q }) {
+    return (
+        <div className="formulaPreview">
+            <div>
+                <MathText text={q.text} />
+            </div>
+            {q.type < 2 &&
+                q.opts.map((option, i) => (
+                    <div className="formulaOption" key={i}>
+                        <b>{String.fromCharCode(65 + i)}.</b>
+                        <span>
+                            <MathText text={option} />
+                        </span>
+                    </div>
+                ))}
+        </div>
+    )
+}
+
+export function Editor({ q, edit, remove, pages = [], showSource = false }) {
+    const math = [q.text, ...q.opts].some(hasMath)
+    const inputs = (
+        <>
+            <textarea value={q.text} placeholder="题干" onChange={(e) => edit({ text: e.target.value })} />
+            {q.type < 2 && (
+                <textarea
+                    value={q.opts.join('\n')}
+                    placeholder="每行填写一个选项，不含 A、B 等序号"
+                    onChange={(e) => edit({ opts: e.target.value.split('\n') })}
+                />
+            )}
+        </>
+    )
     return (
         <section className="edit">
             <div className="line">
@@ -45,13 +77,16 @@ export function Editor({ q, edit, remove, pages = [] }) {
                     </button>
                 )}
             </div>
-            <textarea value={q.text} placeholder="题干" onChange={(e) => edit({ text: e.target.value })} />
-            {hasMath(q.text) && (
-                <div>
-                    <MathText text={q.text} />
-                </div>
+            {math && <FormulaPreview q={q} />}
+            {showSource ? (
+                <details>
+                    <summary>编辑题干与公式源码</summary>
+                    {inputs}
+                </details>
+            ) : (
+                inputs
             )}
-            <Pictures q={q} />
+            {!showSource && <Pictures q={q} />}
             {q.images?.length > 0 && (
                 <button
                     onClick={() =>
@@ -65,22 +100,6 @@ export function Editor({ q, edit, remove, pages = [] }) {
                 <Crop pages={pages} attach={(src) => edit({ images: [...(q.images || []), src] })} />
             )}
             {q.ai && <b className="tag">AI 生成 · 请核对</b>}
-            {q.type < 2 && (
-                <textarea
-                    value={q.opts.join('\n')}
-                    placeholder="每行填写一个选项，不含 A、B 等序号"
-                    onChange={(e) => edit({ opts: e.target.value.split('\n') })}
-                />
-            )}
-            {q.type < 2 && q.opts.some((option) => hasMath(option)) && (
-                <div>
-                    {q.opts.map((option, i) => (
-                        <div key={i}>
-                            <b>{String.fromCharCode(65 + i)}.</b> <MathText text={option} />
-                        </div>
-                    ))}
-                </div>
-            )}
             <input
                 value={q.answer}
                 placeholder="参考答案，选择题填字母，留空则自评"
@@ -120,6 +139,8 @@ function Compare({ q, pages, patch, remove, split, merge, rerun, ai, busy }) {
     const regions = q.source?.regions || []
     const [level, reason] = review(q)
     const sourcePages = regions.length ? regions.map((r) => r.page) : q.source ? [] : pages
+    const showSource = q.paper && [q.text, ...q.opts].some(hasMath)
+    const rawInput = <textarea aria-label="原题文字" value={raw} onChange={(e) => write(e.target.value)} />
     return (
         <div className="compare">
             <div className="original">
@@ -128,6 +149,7 @@ function Compare({ q, pages, patch, remove, split, merge, rerun, ai, busy }) {
                     {q.source?.num && <span className="tag">原题 {q.source.num}</span>}
                     {q.source?.hint != null && <small>{types[q.source.hint]}</small>}
                 </div>
+                {showSource && <Pictures q={q} />}
                 {sourcePages.length > 0 && (
                     <Crop
                         key={part}
@@ -152,7 +174,14 @@ function Compare({ q, pages, patch, remove, split, merge, rerun, ai, busy }) {
                 )}
                 {q.source && (
                     <>
-                        <textarea aria-label="原题文字" value={raw} onChange={(e) => write(e.target.value)} />
+                        {showSource ? (
+                            <details>
+                                <summary>查看或修改提取文字</summary>
+                                {rawInput}
+                            </details>
+                        ) : (
+                            rawInput
+                        )}
                         {q.source.reference && (
                             <p className="keyText">匹配的参考答案　{q.source.reference}</p>
                         )}
@@ -178,7 +207,7 @@ function Compare({ q, pages, patch, remove, split, merge, rerun, ai, busy }) {
                     <h3 className="grow">识别结果</h3>
                     <span className={'checkLabel level' + level}>{reason}</span>
                 </div>
-                <Editor q={q} edit={patch} remove={remove} />
+                <Editor q={q} edit={patch} remove={remove} showSource={showSource} />
                 <div className="line wrap">
                     <button disabled={!merge} onClick={merge}>
                         合并到上题
@@ -389,8 +418,7 @@ export function Importer({ db, save, open, path }) {
         if (indices.length) focus(indices[0])
         setMsg('AI 已整理 ' + indices.length + ' 题，请与左侧原文逐题核对。')
     }
-    async function convertFormulas() {
-        const indices = list.map((q, i) => (formulaOnly(q) ? i : -1)).filter((i) => i >= 0)
+    async function convertFormulas(indices) {
         const output = [...list]
         for (const [order, n] of indices.entries()) {
             setMsg('公式识图 ' + (order + 1) + ' / ' + indices.length)
@@ -398,19 +426,18 @@ export function Importer({ db, save, open, path }) {
             const images = q.images?.length
                 ? q.images
                 : await Promise.all((q.source?.regions || []).map((part) => cropSource(part.page, part)))
-            const result = await recognizeFormula(reader.id, images)
+            const result = await recognizeFormula(reader.id, images, q)
             output[n] = {
                 ...q,
                 ...result,
-                answer: result.answer || q.answer,
-                why: result.why || q.why,
                 images: [],
                 paper: false,
                 latex: true,
             }
+            // 每题成功后更新，后续题目遇到限流时可继续处理剩下的题。
+            if (!order) remember({ list, index: at })
+            setList([...output])
         }
-        remember({ list, index: at || 0 })
-        setList(output)
         if (indices.length) focus(indices[0])
         setMsg('已把 ' + indices.length + ' 道公式题转成 LaTeX，请逐题核对。')
     }
@@ -493,7 +520,8 @@ export function Importer({ db, save, open, path }) {
         if (files.length) task(() => read(files, isKey))
     }
     const aiCount = visible.filter((i) => list[i].source?.raw && (mode === 2 || levels[i] !== 1)).length
-    const formulaCount = list.filter((q) => formulaOnly(q)).length
+    const formulas = visible.filter((i) => formulaOnly(list[i]))
+    const formulaCount = formulas.length
     return (
         <div className="intake">
             <fieldset disabled={busy}>
@@ -684,11 +712,20 @@ export function Importer({ db, save, open, path }) {
                                 AI 识别 {aiCount} 题
                             </button>
                         )}
+                        {formulas.includes(at) && (
+                            <button
+                                className="soft"
+                                disabled={!reader.id}
+                                onClick={() => task(() => convertFormulas([at]))}
+                            >
+                                本题转 LaTeX
+                            </button>
+                        )}
                         {formulaCount > 0 && (
                             <button
                                 className="soft"
                                 disabled={busy || !reader.id}
-                                onClick={() => task(convertFormulas)}
+                                onClick={() => task(() => convertFormulas(formulas))}
                             >
                                 公式转 LaTeX {formulaCount} 题
                             </button>
@@ -702,8 +739,8 @@ export function Importer({ db, save, open, path }) {
                     )}
                     {formulaCount > 0 && (
                         <small>
-                            公式转 LaTeX
-                            会把公式题的原页截图发送给「题库识别」模型，请使用支持图片输入的模型；电路图和带图题仍保留原卷。
+                            转 LaTeX
+                            会把所选题图逐题发送给自配的「题库识别」模型（如智谱视觉），保留已有答案。
                         </small>
                     )}
                     {current ? (
@@ -721,7 +758,7 @@ export function Importer({ db, save, open, path }) {
                                     {visible.map((i) => (
                                         <option key={i} value={i}>
                                             第 {i + 1} 题 · {types[list[i].type]} ·{' '}
-                                            {list[i].text.slice(0, 24)}
+                                            {list[i].text.replace(/\$[^$\n]+\$/g, '〔公式〕').slice(0, 24)}
                                         </option>
                                     ))}
                                 </select>

@@ -267,7 +267,7 @@ export function Models() {
                 </button>
             </div>
             <section className="panel stack">
-                <p>模型配置和 API 密钥保存在本机，不进入题库备份或同步。主动调用时会发送相关文字，服务商可能收费。</p>
+                <p>模型和密钥仅存本机。主动调用会发送相关文字或题图，服务商可能收费。</p>
                 {p ? (
                     <>
                         <div className="line">
@@ -285,6 +285,9 @@ export function Models() {
                             </button>
                         </div>
                         <Editor key={p.id} p={p} edit={edit} />
+                        {p.provider === '智谱视觉' && (
+                            <p>填写智谱模型标准 API 密钥，在「按用途选择」把题库识别设为此模型。导入时点「本题转 LaTeX」发送单题截图。</p>
+                        )}
                     </>
                 ) : (
                     <p>点击「添加模型」选择预设，或填写兼容 Chat Completions 的自定义接口。</p>

@@ -1,3 +1,5 @@
+import { pdfMath } from './math-detect.js'
+
 // 题型顺序与已有题库一致，旧题库的索引不能调整。
 const names = [
     '单项选择题|单项选择|单选题|单选|选择题',
@@ -218,6 +220,13 @@ function asQuestion(block, reference, chapter) {
             if (!why && letters[2]) why = letters[2].trim()
         } else if (exact >= 0) answer = String.fromCharCode(65 + exact)
         if (hint == null && /^[A-H]{2,}$/.test(answer)) type = 1
+    }
+    if (rows.some((r) => r.page && !r.ocr)) {
+        text = pdfMath(text)
+        if (type === 3 && rows.some((row) => row.blank)) text = text.replace(/\s*。$/, ' ______ 。')
+        opts = opts.map(pdfMath)
+        if (type >= 3) answer = pdfMath(answer)
+        why = pdfMath(why)
     }
     return { chapter, type, text, opts, answer, why, source: { raw, num, rows, reference, hint } }
 }

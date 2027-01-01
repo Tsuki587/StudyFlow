@@ -1,5 +1,29 @@
-// PDF 的文字层无法可靠还原分式、上下标和积分上下限。
-// 公式题需要交给支持图片输入的模型；带电路图/插图的题则保留原卷截图。
+// 先切题和选项，再标出 PDF 中的公式，避免把题号、选项字母和中文一起送进 KaTeX。
+export function pdfMath(text) {
+    if (text.includes('$')) return text
+    // TeX 大括号分成顶、中、底三段绘制。将两行方程恢复为同一个数学环境。
+    const source = text.replace(
+        /\uf8f1\s*\uf8f2([^\n]+)\n\uf8f3([^\n]+)/g,
+        '\\begin{cases}$1\\\\$2\\end{cases}',
+    )
+    return source.replace(/[^\u4e00-\u9fff，。？！：；、（）\n]+/g, (span) => {
+        const expr = span.trim()
+        if (
+            !/\\(?:d?frac|sqrt|begin)|[\^_]\{|[∫∮∑∏∞∂∈′α-ωΑ-Ω]|^[a-zA-Z]\s*=|\b[a-zA-Z]\([a-zA-Z, ]+\)|\b(?:sin|cos|Ln|Re|Im)\b/.test(
+                expr,
+            )
+        )
+            return span
+        const math = expr
+            .replace(/∮/g, '\\oint ')
+            .replace(/∫/g, '\\int ')
+            .replace(/′/g, "'")
+            .replace(/(?<!\\)\b(sin|cos|tan|ln|log)\b\s*/g, '\\$1 ')
+            .replace(/(?<!\\)\b(Ln|Re|Im)\b/g, '\\operatorname{$1}')
+        return span.replace(expr, () => '$' + math + '$')
+    })
+}
+
 export function hasFormula(text) {
     return /[=<>≤≥≠≈±×÷−+\/√∫∮∑∏∞∂∇^_$α-ωΑ-Ω]/.test(text)
 }

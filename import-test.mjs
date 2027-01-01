@@ -89,8 +89,7 @@ try {
             assert.equal(content[0].type, 'text')
             assert.ok(
                 content.some(
-                    (part) =>
-                        part.type === 'image_url' && part.image_url.url.startsWith('data:image/'),
+                    (part) => part.type === 'image_url' && part.image_url.url.startsWith('data:image/'),
                 ),
             )
             visionCalls++
@@ -115,16 +114,14 @@ try {
         calls++
         const batch = JSON.parse(data.messages[1].content)
         assert.equal(batch.length, 2)
-        const result = batch
-            .reverse()
-            .map((v) => ({
-                id: v.id,
-                type: 0,
-                text: '模型整理' + v.id,
-                opts: ['甲', '乙'],
-                answer: 'B',
-                why: '猜测',
-            }))
+        const result = batch.reverse().map((v) => ({
+            id: v.id,
+            type: 0,
+            text: '模型整理' + v.id,
+            opts: ['甲', '乙'],
+            answer: 'B',
+            why: '猜测',
+        }))
         if (calls === 1) result[0].id = 99
         return route.fulfill({ json: { choices: [{ message: { content: JSON.stringify(result) } }] } })
     })
@@ -204,9 +201,46 @@ try {
     await click('公式转 LaTeX 1 题')
     await page.getByText('已把 1 道公式题转成 LaTeX，请逐题核对。', { exact: true }).waitFor()
     assert.equal(visionCalls, 1)
+    assert.equal(await answer(), '')
     assert.match(await field('题干').inputValue(), /\\int_0\^1/)
     assert.equal(await page.locator('.compare img.figure').count(), 0)
     assert.equal(await page.locator('.edit .katex-error').count(), 0)
+    // 使用假凭证拦截智谱请求，确认只传单题截图，不采纳识图时推算的答案。
+    await close()
+    await click('设置')
+    await click('AI 讲解')
+    await click('添加模型')
+    await page.getByLabel('服务商', { exact: true }).selectOption('智谱视觉')
+    const endpoint = 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
+    assert.equal(await page.getByLabel('完整接口地址').inputValue(), endpoint)
+    assert.equal(await page.getByLabel('模型名称').inputValue(), 'glm-4.6v-flash')
+    await page.getByLabel('API 密钥', { exact: true }).fill('mock-vision')
+    await page.getByLabel('题库识别', { exact: true }).selectOption({ index: 2 })
+    await click('保存服务设置')
+    let request
+    await page.route(endpoint, (route) => {
+        request = route.request()
+        const content = JSON.stringify({
+            text: '计算 $\\dfrac{x}{y}$',
+            type: 0,
+            opts: ['甲', '乙'],
+            answer: 'B',
+        })
+        return route.fulfill({ json: { choices: [{ message: { content } }] } })
+    })
+    await start()
+    await upload('test.pdf', formulaPdf, 1)
+    await click('本题转 LaTeX')
+    await page.getByText(/已把 1 道公式题转成/).waitFor()
+    assert.equal(request.headers().authorization, 'Bearer mock-vision')
+    const data = request.postDataJSON()
+    assert.equal(data.model, 'glm-4.6v-flash')
+    assert.equal(data.messages[1].content.length, 2)
+    assert.match(data.messages[1].content[1].image_url.url, /^data:image\/jpeg;base64,/)
+    assert.equal(await answer(), '')
+    assert.equal(await page.locator('.edit .mfrac').count(), 1)
+    await click('撤销上次批改')
+    await page.locator('.compare img.figure').first().waitFor()
     console.log('Word 编号、答案表、双栏 PDF、原卷判分、公式转 LaTeX 与自配 AI 的乱序响应和撤销通过')
 } catch (e) {
     console.log((await page.locator('body').innerText()).slice(-550))

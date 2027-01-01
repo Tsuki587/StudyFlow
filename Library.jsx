@@ -198,7 +198,7 @@ export function Chapter({ db, page, open, start, data, expanded }) {
                 {list.map((q) => (
                     <div className="row" key={q.id}>
                         <span className="tag">{types[q.type]}</span>
-                        <span className="grow">{q.text}</span>
+                        <span className="grow"><MathText text={q.text} /></span>
                         <small>错 {progress(db, q).wrong} 次</small>
                         {page === 1 && <button onClick={() => open('manage', [q])}>编辑</button>}
                         <button title="历史记录" onClick={() => open('history', q)}>
