@@ -32,6 +32,7 @@ for (const name of [
     'db.mjs',
     'schema.sql',
     'plans.mjs',
+    'quotes.mjs',
     'members.mjs',
     'auth.mjs',
     'api.mjs',

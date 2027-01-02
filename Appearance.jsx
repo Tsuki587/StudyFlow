@@ -24,7 +24,7 @@ const families = [
     'monospace',
     'StudyCustom',
 ]
-const widgets = ['学习概览', '继续学习', '今日复习', '考试倒计时', '专注计时']
+const widgets = ['学习概览', '继续学习', '今日复习', '考试倒计时', '专注计时', '每日语录']
 
 export function useAppearance(saved, profile, now) {
     const [system, setSystem] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)

@@ -41,7 +41,7 @@
             <aside>
                 <div class="logo"><i>S</i> StudyFlow</div>
                 <small>运营后台</small>
-                <nav><button>兑换码</button><button>会员管理</button><button>云端 AI</button></nav>
+                <nav><button>兑换码</button><button>会员管理</button><button>云端 AI</button><button>每日语录</button></nav>
                 <footer><b>@Tsuki587</b><button id="logout">退出登录</button></footer>
             </aside>
             <article>
@@ -97,7 +97,18 @@
                     <p>用站长账号向助手发送一条固定问候。测试会计入统计，不发送题库。</p>
                     <p id="chatResult" role="status"></p>
                 </section>
-                <section>
+                <section id="quotations" hidden>
+                    <h2>今日展示</h2>
+                    <blockquote id="currentQuote"></blockquote>
+                    <label for="lines">首页语录 · 每行一句</label>
+                    <p>只填一句可固定展示。多句从发布当天第一句开始，按北京时间每天轮换，末尾循环。每句最多 60 字，共 100 句。</p>
+                    <textarea id="lines" rows="8"></textarea>
+                    <div class="line">
+                        <button class="light" id="defaults">填入内置语录</button>
+                        <button id="publish">发布语录</button>
+                    </div>
+                </section>
+                <section id="records">
                     <div class="line">
                         <h2 id="subtitle"></h2>
                         <form class="line" id="search">
