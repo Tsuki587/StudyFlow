@@ -22,10 +22,15 @@ export async function loadSpace(space) {
     return initial
 }
 
-export async function store(space, db) {
+export async function loadBin(space) {
+    return (await get(prefix + space + '.bin')) || []
+}
+
+export async function store(space, db, bin) {
     const key = prefix + space
     const date = day()
     const entries = [[key, db]]
+    if (bin) entries.push([key + ".bin", bin])
     if (today[space] !== date) {
         // 日期跨越时轮换三个本地快照，不把每次书写都复制进历史。
         const slot = Math.floor(Date.parse(date) / 86400000) % 3

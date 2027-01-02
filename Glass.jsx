@@ -23,7 +23,7 @@ function lensMap(w, h, r) {
 
 // 标签轨道有两层，镜片下方的副本随镜片反向平移，坐标始终与原轨道一致。
 // 只在容器变宽或标签数量变化时更新镜片大小，逐帧移动无需重建滤镜。
-export function Glass({ items, index, onPick, vertical = false, label }) {
+export function Glass({ labels, items, index, onPick, vertical = false, label }) {
     const rail = useRef()
     const pos = useRef(null)
     const id = 'lens' + useId().replace(/\W/g, '')
@@ -89,7 +89,7 @@ export function Glass({ items, index, onPick, vertical = false, label }) {
         <div ref={rail} className={'rail ' + (vertical ? 'vertical' : '')} role="group" aria-label={label}>
             <div className="track">
                 {items.map((item, i) => (
-                    <button key={i} aria-pressed={index === i} onClick={() => onPick(i)}>
+                    <button key={i} aria-label={labels?.[i]} aria-pressed={index === i} onClick={() => onPick(i)}>
                         {item}
                     </button>
                 ))}

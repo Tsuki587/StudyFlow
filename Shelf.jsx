@@ -139,9 +139,9 @@ function FolderTile({ db, dir, color, count, created, enter, save, scope }) {
         )
             return
         await preserve(scope, db, '删除文件夹前')
+        const done = rememberShelf(db, save)
         removeFolder(db, dir)
-        save()
-        toast('文件夹已删除，题目已保留', 'success')
+        done('文件夹已删除，题目已保留')
     }
     return (
         <Tile
@@ -219,6 +219,12 @@ function ChapterTile({ group, open }) {
 }
 
 // 路径数组仍然是权威目录。网格只列本级，列表模式保留原有的跨章节管理方式。
+function rememberShelf(db, save) {
+    const previous = { ...db, questions: db.questions.map(q => ({ ...q })),
+        shelfOrder: db.shelfOrder?.map(row => ({ ...row, keys: [...row.keys] })) }
+    return message => toast(message, 'success', { db: save(), run: () => { Object.assign(db, previous); save() } })
+}
+
 export function Shelf({ db, scope, path, enter, groups, save, open, grid, switchView }) {
     const dirs = paths(db)
     const children = dirs.filter((dir) => parentOf(dir) === path)
@@ -233,6 +239,7 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
     const drag = useShelfDrag((source, target) => {
         const item = cards.find((card) => card.key === source)
         if (!item) return
+        const done = rememberShelf(db, save)
         if (target.side !== 'inside') {
             reorder(
                 db,
@@ -251,7 +258,7 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
         } else if (!moveBook(db, item.group, target.path)) {
             return toast('目标位置已有同科目的同名章节，请先在「管理」中修改章节名。')
         }
-        save()
+        done('位置已更新')
     })
     const counts = new Map()
     const info = new Map(db.folderInfo?.map((v) => [v.id, v]))
@@ -290,6 +297,7 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
                         ))}
                 </nav>
                 {grid && cards.length > 0 && <small className="dragTip">长按拖动 · 调序或移入文件夹</small>}
+                <button className="soft" onClick={() => open('trash')}><Trash2 />回收站</button>
                 <button className="soft" onClick={add}>
                     <FolderPlus />
                     新建文件夹

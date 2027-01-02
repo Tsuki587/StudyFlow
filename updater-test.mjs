@@ -119,7 +119,7 @@ try {
         window.StudyDevice = {
             immersive() {},
             appVersion() {
-                return JSON.stringify({ versionName: '0.7.6', versionCode: 22 })
+                return JSON.stringify({ versionName: '0.8.0', versionCode: 23 })
             },
             request(id, url) {
                 if (url === 'https://gitee.com/api/v5/repos/uscguobin/study-flow/releases/latest') {
@@ -129,24 +129,24 @@ try {
                         return
                     }
                     const body = JSON.stringify({
-                        tag_name: 'v0.7.7',
+                        tag_name: 'v0.8.1',
                         body: '1. 优先从 Gitee 检查更新',
                         prerelease: false,
                         assets: [
                             {
                                 name: 'StudyFlow.apk',
                                 browser_download_url:
-                                    'https://gitee.com/uscguobin/study-flow/releases/download/v0.7.7/StudyFlow.apk',
+                                    'https://gitee.com/uscguobin/study-flow/releases/download/v0.8.1/StudyFlow.apk',
                             },
                             {
                                 name: 'StudyFlow.apk.sha256',
                                 browser_download_url:
-                                    'https://gitee.com/uscguobin/study-flow/releases/download/v0.7.7/StudyFlow.apk.sha256',
+                                    'https://gitee.com/uscguobin/study-flow/releases/download/v0.8.1/StudyFlow.apk.sha256',
                             },
                             {
-                                name: 'v0.7.7.zip',
+                                name: 'v0.8.1.zip',
                                 browser_download_url:
-                                    'https://gitee.com/uscguobin/study-flow/archive/refs/tags/v0.7.7.zip',
+                                    'https://gitee.com/uscguobin/study-flow/archive/refs/tags/v0.8.1.zip',
                             },
                         ],
                     })
@@ -156,16 +156,16 @@ try {
                 if (url === 'https://api.github.com/repos/Tsuki587/StudyFlow/releases/latest') {
                     window.__feeds.push('github')
                     const body = JSON.stringify({
-                        tag_name: 'v0.7.7',
+                        tag_name: 'v0.8.1',
                         body: '1. 优先从 Gitee 检查更新',
-                        html_url: 'https://github.com/Tsuki587/StudyFlow/releases/tag/v0.7.7',
+                        html_url: 'https://github.com/Tsuki587/StudyFlow/releases/tag/v0.8.1',
                         assets: [
                             {
                                 name: 'StudyFlow.apk',
                                 size: 9000000,
                                 digest: 'sha256:' + hash,
                                 browser_download_url:
-                                    'https://github.com/Tsuki587/StudyFlow/releases/download/v0.7.7/StudyFlow.apk',
+                                    'https://github.com/Tsuki587/StudyFlow/releases/download/v0.8.1/StudyFlow.apk',
                             },
                         ],
                     })
@@ -200,10 +200,10 @@ try {
     await page.goto(pathToFileURL(resolve('dist/StudyFlow.html')).href)
     await page.getByRole('button', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '应用更新', exact: true }).click()
-    await page.getByText('v0.7.6 (22)', { exact: true }).waitFor()
+    await page.getByText('v0.8.0 (23)', { exact: true }).waitFor()
     await page.getByRole('button', { name: '检查更新', exact: true }).click()
     await page.getByRole('dialog').waitFor()
-    await page.getByText('v0.7.6 → v0.7.7', { exact: true }).waitFor()
+    await page.getByText('v0.8.0 → v0.8.1', { exact: true }).waitFor()
     assert.deepEqual(await page.evaluate(() => window.__feeds), ['gitee'])
     await page.getByRole('button', { name: '下载并安装', exact: true }).click()
     await page.getByText(/50%/).waitFor()
@@ -222,16 +222,16 @@ try {
     assert.equal(calls[0][0], 'download')
     assert.equal(
         calls[0][1],
-            'https://gitee.com/uscguobin/study-flow/releases/download/v0.7.7/StudyFlow.apk',
+            'https://gitee.com/uscguobin/study-flow/releases/download/v0.8.1/StudyFlow.apk',
     )
     assert.equal(calls[0][2], '')
     assert.equal(
         calls[0][3],
-            'https://gitee.com/uscguobin/study-flow/releases/download/v0.7.7/StudyFlow.apk.sha256',
+            'https://gitee.com/uscguobin/study-flow/releases/download/v0.8.1/StudyFlow.apk.sha256',
     )
     assert.equal(calls[1][0], 'install')
     await page.getByTitle('关闭', { exact: true }).click()
-    await page.getByRole('button', { name: '新版本 v0.7.7', exact: true }).waitFor()
+    await page.getByRole('button', { name: '新版本 v0.8.1', exact: true }).waitFor()
     await page.getByText('高级：自定义更新源').click()
     await page.getByLabel('更新地址').fill('https://empty.invalid/latest')
     await page.getByRole('button', { name: '检查更新', exact: true }).click()

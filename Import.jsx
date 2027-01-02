@@ -4,14 +4,14 @@ import { BankBuilder } from './Tutor'
 import { valid } from './store'
 import { generate } from './Services'
 import { useModel } from './Models'
-import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { useMemo, useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { MathText, Pictures, Crop, hasMath, Solution } from './Documents'
 import { hasFormat } from './format'
 import { types } from './model'
 import { FileUp, Plus, Trash2 } from 'lucide-react'
 import { Glass } from './Glass'
 import { extract, prepare } from './extract'
-import { parseQuestions, review, matchAnswers } from './question-parser'
+import { parseQuestions, inspectImport, review, matchAnswers } from './question-parser'
 import { recognizeBatch } from './recognition'
 import { recognizeFormula } from './formula'
 import { formulaOnly } from './math-detect'
@@ -177,11 +177,11 @@ const blank = { type: 4, opts: [], text: '', answer: '', why: '', chapter: '手�
 const filters = ['全部', '结构完整', '待核对', '异常']
 const modes = ['离线识别', '混合识别', 'AI 识别', '原卷刷题']
 
-function Compare({ q, pages, patch, remove, split, merge, rerun, ai, busy }) {
+function Compare({ check, q, pages, patch, remove, split, merge, rerun, ai, busy }) {
     const [raw, write] = useState(q.source?.raw || '')
     const [part, pick] = useState(0)
     const regions = q.source?.regions || []
-    const [level, reason] = review(q)
+    const [level, reason] = check
     const sourcePages = regions.length ? regions.map((r) => r.page) : q.source ? [] : pages
     const showSource = q.paper && (!!q.solutionImage || [q.text, ...q.opts].some(hasMath))
     const rawInput = <textarea aria-label="原题文字" value={raw} onChange={(e) => write(e.target.value)} />
@@ -300,7 +300,9 @@ export function Importer({ db, save, open, path }) {
         if (list.length && wasEmpty.current) checks.current.scrollIntoView({ block: 'start' })
         wasEmpty.current = !list.length
     }, [list.length])
-    const levels = list.map((q) => review(q)[0] + 1)
+    const checksByRow = useMemo(() => inspectImport(list), [list])
+    const levels = checksByRow.map(([level]) => level + 1)
+    const issue = levels.includes(3) ? levels.indexOf(3) : levels.indexOf(2)
     const visible = list.map((_, i) => i).filter((i) => !filter || levels[i] === filter)
     const at = visible.includes(selected) ? selected : visible[0]
     const current = list[at]
@@ -693,6 +695,11 @@ export function Importer({ db, save, open, path }) {
             {!!list.length && (
                 <fieldset disabled={busy}>
                     {reader.id && reader.picker}
+                    {issue >= 0 && <div className="line wrap importHint">
+                        <strong>导入检查</strong>
+                        <span className="grow">第 {issue+1} 题 · {checksByRow[issue][1]}</span>
+                        <button className="soft" onClick={() => focus(issue)}>定位题目</button>
+                    </div>}
                     <div className="line wrap checks" ref={checks}>
                         {filters.map((label, i) => (
                             <button
@@ -820,6 +827,7 @@ export function Importer({ db, save, open, path }) {
                                 </button>
                             </div>
                             <Compare
+                                check={checksByRow[at]}
                                 key={at + '-' + current.source?.raw}
                                 q={current}
                                 pages={pages}

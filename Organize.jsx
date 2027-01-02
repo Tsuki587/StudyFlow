@@ -4,11 +4,11 @@ import { FileDown, Trash2, Printer } from 'lucide-react'
 import { Editor } from './Import'
 import { Sheet } from './Ink'
 import { MathText, Pictures, Solution } from './Documents'
-import { exportFile, preserve } from './store'
+import { exportFile } from './store'
 import { day, percent, days, progress, letters, newData } from './model'
 import { paths } from './folders'
 
-export function Manage({ db, data, save, open, scope }) {
+export function Manage({ db, data, save, open, archive }) {
     const [first] = data
     const [chapter, set] = useState(first.chapter)
     const [folder, move] = useState(first.folder || '')
@@ -37,22 +37,15 @@ export function Manage({ db, data, save, open, scope }) {
     }
     async function remove() {
         if (
-            !await modal('删除题目', '删除 ' +
+            !await modal('删除题目', '移入回收站： ' +
                     data.length +
                     ' 道题、关联作答和 ' +
                     involved.length +
-                    ' 份进行中的练习？已保留恢复前快照。', '删除', 'danger')
+                    ' 份进行中的练习？可在本机恢复。', '删除', 'danger')
         ) {
             return
         }
-        await preserve(scope, db, '删除题目前')
-        db.questions = db.questions.filter((q) => !ids.has(q.id))
-        db.logs = db.logs.filter((x) => !ids.has(x.id))
-        db.runs = db.runs.filter((r) => !involved.includes(r))
-        db.stars = db.stars.filter((id) => !ids.has(id))
-        db.unsure = db.unsure.filter((id) => !ids.has(id))
-        save()
-        open('')
+        await archive(data)
     }
     function download() {
         const copy = newData()

@@ -4,17 +4,18 @@ import { CircleAlert, CircleCheck, FolderPen, Info, TriangleAlert, X } from 'luc
 import './feedback.css'
 
 // 多次提示共用一个位置。切换消息时重新计时，错误留出更长阅读时间。
-function Toast({ notice, close }) {
+function Toast({ notice, enabled, close }) {
     const error = notice.tone === 'error'
     const Icon = error ? CircleAlert : CircleCheck
     useEffect(() => {
-        const timer = setTimeout(close, error ? 5500 : 2600)
+        const timer = setTimeout(close, notice.action ? 7000 : error ? 5500 : 2600)
         return () => clearTimeout(timer)
     }, [notice])
     return (
         <div className={'sfToast ' + notice.tone} role={error ? 'alert' : 'status'}>
             <Icon size={21} />
             <span>{notice.message}</span>
+            {enabled && <button className="soft undoChange" onClick={() => { close(); notice.action.run() }}>撤销</button>}
             <button aria-label="收起提示" onClick={close}>
                 <X size={17} />
             </button>
@@ -84,7 +85,7 @@ function Modal({ request, finish }) {
 }
 
 // 顶层 dialog 会遮挡普通浮层。提示跟随当前打开的窗口，确认请求按到达顺序展示。
-export function Feedback({ popup }) {
+export function Feedback({ popup, db }) {
     const [notice, notify] = useState(null)
     const [queue, update] = useState([])
     const request = queue[0]
@@ -106,7 +107,7 @@ export function Feedback({ popup }) {
         update((items) => items.slice(1))
         request.resolve(value)
     }
-    const toast = notice && <Toast notice={notice} close={() => notify(null)} />
+    const toast = notice && <Toast enabled={!!db && !popup && notice.action?.db === db} notice={notice} close={() => notify(null)} />
     const host = notice && popup && document.querySelector('.app > dialog[open]:not(.sfModal)')
     return (
         <>

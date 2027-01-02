@@ -1,0 +1,164 @@
+main > .welcome,
+.importHint {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 18px;
+  border-radius: 18px;
+  margin-bottom: var(--gap);
+  background: linear-gradient(105deg, var(--soft), var(--surface));
+  border: 1px solid color-mix(in srgb, var(--blue) 16%, var(--line));
+}
+.welcome > svg,
+.found > svg,
+.importHint strong {
+  color: var(--blue);
+  flex: none;
+}
+.welcome small,
+.found small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+header .findButton {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  padding-inline: 16px;
+  gap: 10px;
+  font-size: 14px;
+}
+.sfToast button.undoChange {
+  width: auto;
+  padding: 0 12px;
+  color: var(--blue);
+}
+.foundList {
+  overflow: auto;
+  max-height: 55dvh;
+}
+.found {
+  width: 100%;
+  height: auto;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  padding: 16px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: normal;
+}
+.found .grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.found p,
+.foundEmpty {
+  color: var(--muted);
+  line-height: 1.75;
+}
+.foundEmpty {
+  padding: 40px 0;
+  text-align: center;
+}
+.foundTitle {
+  margin-top: 5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 1100px) {
+  header .findButton span {
+    display: none;
+  }
+  header .findButton {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 680px) {
+  .app {
+    --pad: 14px;
+    --gap: 12px;
+  }
+  .app aside {
+    width: 52px;
+    padding-inline: 4px;
+    overflow: auto;
+  }
+  .app main {
+    padding-inline: 10px;
+  }
+  main > header {
+    gap: 1px;
+    height: 60px;
+    overflow: auto;
+  }
+  main > header h2 {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  main > header > button:first-child,
+  .welcome > svg {
+    display: none;
+  }
+  main > header > button,
+  main > header .findButton {
+    padding: 0 7px;
+    flex: none;
+  }
+  main > .welcome {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 12px;
+  }
+  main .welcome .grow {
+    flex-basis: 100%;
+  }
+  .app .resume {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+  .app .resume .primary {
+    grid-column: 1/-1;
+  }
+  .app .resume .progress {
+    grid-column: 1/-1;
+  }
+  .app .hero {
+    padding: 16px;
+  }
+  .app .hero h1 {
+    font-size: 22px;
+  }
+  .app .metrics > div {
+    padding: 0;
+  }
+  .welcome small {
+    font-size: 12px;
+  }
+  .app .metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+  .metrics > div:nth-child(even) {
+    border: 0;
+  }
+  .columns,
+  .columns > * {
+    min-width: 0;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .popup {
+    padding: 14px;
+    gap: 12px;
+  }
+  .found {
+    padding-inline: 4px;
+    gap: 9px;
+  }
+}

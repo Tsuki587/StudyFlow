@@ -33,6 +33,7 @@ const no = /^(?:错误|错|否|假|×|✗|✘|X|F|FALSE)$/i
 
 function normalize(text) {
     return text
+        .replace(/[Ⓐ-Ⓗⓐ-ⓗ]/g, c => '(' + String.fromCharCode(65 + c.charCodeAt(0) - (c >= 'ⓐ' ? 9424 : 9398)) + ')')
         .replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248))
         .replace(/[（]/g, '(')
         .replace(/[）]/g, ')')
@@ -201,7 +202,21 @@ function examFields(block) {
         if (cut > 0) value = lines.slice(0, cut).join('\n') + '\n答案：' +
             lines.slice(cut).join('\n').replace(/^解\s*[:：]\s*/, '')
     }
+    // 教师卷常把答案标注放在题目与 A 项之间，先分离短答案，避免后续选项被当作答案正文。
+    let early = ''
+    if (hint == null || hint < 2) {
+        const mark = solution.exec(value)
+        if (mark) {
+            const rest = value.slice(mark.index + mark[0].length)
+            const match = /^([A-H](?:[、,， ]*[A-H])*)[。.]?\s+(?=\(A\)|A[.、:：)]|\[A\]|【A】)/i.exec(rest)
+            if (match && splitOptions(rest.slice(match[0].length)).opts.length >= 2) {
+                early = match[1]
+                value = value.slice(0, mark.index) + '\n' + rest.slice(match[0].length)
+            }
+        }
+    }
     const result = fields(value)
+    if (early) result.answer ||= early
     if (hint === 3) {
         const key = result.question.match(/【(?!图\d+】|公式】)([^【】]+)】[。. ]*$/)
         if (key && /_{2,}|[。.]\s*$/.test(result.question.slice(0, key.index))) {
@@ -544,4 +559,46 @@ export function review(q) {
     if (q.type === 1 && q.answer.length === 1) return [1, '多选题仅有一个答案']
     if (q.source?.rows?.some((r) => r.ocr)) return [1, '请核对扫描文字']
     return [0, '结构完整']
+}
+
+// 同卷、同题型内交叉核对。提示只影响预览，不按题号猜答案，也不直接删重。
+export function inspectImport(list) {
+    const groups = new Map()
+    const seen = new Map()
+    const checks = list.map(review)
+    function warn(i, text) {
+        if (checks[i][0] === 2) return
+        checks[i] = [1, checks[i][0] ? checks[i][1] + ' · ' + text : text]
+    }
+    list.forEach((q,i) => {
+        const key = JSON.stringify([q.chapter,q.type])
+        if (!groups.has(key)) groups.set(key,{ counts:new Map(), nums:new Map() })
+        const group = groups.get(key)
+        const num = Number(q.source?.num)
+        if (num > 0) {
+            if (group.nums.has(num)) warn(i,'原卷题号重复：' + num)
+            if (num > group.last + 1) warn(i,'题号从 ' + group.last + ' 跳至 ' + num)
+            group.nums.set(num,i)
+            group.last = num
+        }
+        if (q.type < 2) {
+            const count = q.opts.length
+            group.counts.set(count,(group.counts.get(count)||0)+1)
+            if (new Set(q.opts.map(v => v.trim())).size < count) warn(i,'存在相同选项')
+        }
+        if (!q.paper && !q.images?.length && q.text.trim()) {
+            const content = JSON.stringify([key,q.text.trim(),q.opts])
+            if (seen.has(content)) warn(i,'与第 ' + seen.get(content) + ' 题内容相同')
+            else seen.set(content,i+1)
+        }
+    })
+    for (const group of groups.values()) {
+        const counts = [...group.counts].sort((a,b)=>b[1]-a[1])
+        if (counts[0]?.[1] >= 2 && counts[0][1] > (counts[1]?.[1] || 0)) group.expected = counts[0][0]
+    }
+    list.forEach((q,i) => {
+        const count = groups.get(JSON.stringify([q.chapter,q.type])).expected
+        if (q.opts.length < count) warn(i,'仅 ' + q.opts.length + ' 项，同类题通常有 ' + count + ' 项')
+    })
+    return checks
 }

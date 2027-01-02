@@ -1,6 +1,7 @@
 import { toast } from './feedback.js'
 import { Feedback } from './Feedback.jsx'
 import { Notebook } from './Notebook'
+import { Discover, Entry, Welcome, useArchive } from './Discover'
 import { Sprint } from './Sprint'
 import { restoreCloud } from './cloud-client'
 import { Manage, PrintBook } from './Organize'
@@ -57,6 +58,9 @@ const titles = [
 ]
 const icons = [House, LibraryBig, CalendarCheck2, BookmarkX, Star, ChartColumn]
 const heads = {
+    find: '全局搜索',
+    guide: '使用指南',
+    trash: '回收站',
     manage: '编辑与移动',
     chapter: '章节题目',
     print: '打印预览',
@@ -102,7 +106,7 @@ function Side({ page, go, space, open, profile }) {
                 <strong>StudyFlow</strong>
             </div>
             <Glass
-                label="导航"
+                label="导航" labels={titles}
                 items={icons.map((Icon, i) => (
                     <>
                         <Icon />
@@ -173,6 +177,7 @@ function Popup({ name, data, api }) {
                 {name === 'editor' && <Editor {...api} />}
                 {name === 'update' && <UpdateDialog {...api} data={data} />}
                 {name === 'exam' && <Exams {...api} data={data} />}
+                {['guide','trash','find'].includes(name) && <Discover name={name} {...api} />}
                 {name === 'sprint' && <Sprint {...api} />}
                 {name === 'notebook' && <Notebook {...api} data={data} />}
                 {name === 'setup' && <Setup {...api} data={data} />}
@@ -294,6 +299,17 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
     const [mini, collapse] = useState(false)
     const [modal, show] = useState({})
     const [run, setRun] = useState(null)
+    const archive = useArchive(scope, db, setDb, open)
+    useEffect(() => {
+        function shortcut(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && db && !run && !modal.name) {
+                e.preventDefault()
+                open('find')
+            }
+        }
+        window.addEventListener('keydown', shortcut)
+        return () => window.removeEventListener('keydown', shortcut)
+    }, [db, run, modal.name])
     const [timer, setTimer] = useState({ left: 1500, min: 25, until: 0 })
     const [updateInfo, setUpdateInfo] = useState(null)
     const [updateState, setUpdateState] = useState({ phase: '', received: 0, total: 0, message: '' })
@@ -325,8 +341,10 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
         persist(prefKey, p)
     }
     function save() {
-        setDb({ ...db })
-        store(scope, db)
+        const next = { ...db }
+        setDb(next)
+        store(scope, next)
+        return next
     }
     async function switchSpace(id) {
         const next = await loadSpace(spaceName(identity, id))
@@ -402,6 +420,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
         return () => clearInterval(id)
     }, [run, db.logs, timer.until])
     const api = {
+        ...archive,
         ...service,
         scope,
         profile,
@@ -452,6 +471,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
                             </button>
                             <h2>{titles[page]}</h2>
                             <div className="grow" />
+                            <Entry open={open} />
                             {updateInfo?.hasUpdate && (
                                 <button className="soft" onClick={() => open('update', updateInfo)}>
                                     <ArrowUpCircle size={17} />
@@ -483,6 +503,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
                                 {pref.dark ? <Sun /> : <Moon />}
                             </button>
                         </header>
+                        {page === 0 && <Welcome key={scope} {...api} />}
                         {page === 0 && <Home {...api} {...{ timer, setTimer }} now={Date.now()} />}
                         {page > 0 && page < 5 && <Library {...api} />}
                         {page === 5 && <Statistics {...api} />}
@@ -492,7 +513,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
                     </main>
                 </>
             )}
-            <Feedback popup={modal.name} />
+            <Feedback db={run ? null : db} popup={modal.name} />
             {modal.name && <Popup key={modal.name} {...modal} api={api} />}
         </div>
     )

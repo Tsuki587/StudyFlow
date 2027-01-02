@@ -8,8 +8,8 @@ import { MathText } from './Documents'
 import './premium.css'
 
 // 独立保存笔记，题目删除后仍能看到原笔记。只复制点击时所选草稿页，不共享可变数组。
-export function Notebook({ db, save, data, pref }) {
-    const [selected, choose] = useState(null)
+export function Notebook({ db, save, data, pref, archive }) {
+    const [selected, choose] = useState(data?.noteId || null)
     const [term, search] = useState('')
     const notes = db.notebooks || []
     const active = notes.find((n) => n.id === selected)
@@ -41,9 +41,8 @@ export function Notebook({ db, save, data, pref }) {
     }
     async function remove() {
         if (!await modal('删除笔记', '确定删除这篇笔记及两个图层的笔迹吗？', '删除', 'danger')) return
-        db.notebooks = notes.filter((n) => n.id !== selected)
+        await archive([active], true)
         choose(null)
-        save()
     }
     if (active)
         return (
