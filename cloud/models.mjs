@@ -1,4 +1,5 @@
 import { check } from './db.mjs'
+import { qwenModels, preferred } from './qwen.mjs'
 import { tasks } from './plans.mjs'
 
 // 智谱标准 API 文档 https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash
@@ -7,6 +8,7 @@ const images = new Set(['handwriting', 'formula'])
 
 // 只允许部署者在 FC 环境变量中指定上游。后台只能选择已配置的模型。
 export function models(env) {
+    if (env.AI_PRESET === 'qwen') return qwenModels(env)
     if (env.AI_PRESET === 'glm-free') {
         if (!env.AI_KEY) return []
         return ['glm-4.7-flash', 'glm-4.5-flash', 'glm-4.6v-flash'].map((name) => ({
@@ -43,6 +45,10 @@ export function models(env) {
 // 从数据库分配和部署预设算出实际使用的模型，后台预览和扣次账单共用同一规则。
 function assigned(list, routes, task, preset) {
     const name = routes[task]
+    if (preset === 'qwen') {
+        const saved = list.find(p => p.name === name && p.tasks.includes(task))
+        return saved || list.find(p => p.name === preferred(task))
+    }
     if (preset === 'glm-free') {
         const allowed = list.filter((p) => p.tasks.includes(task))
         const initial = task === 'recognize' ? 'glm-4.5-flash' : allowed[0]?.name

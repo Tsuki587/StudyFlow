@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { owner, queries, schema, day } from './db.mjs'
+import { requestQwen, qwenModels, rates } from './qwen.mjs'
 import { service } from './api.mjs'
 
 // 使用真正的 PostgreSQL WASM 引擎执行建表与事务。只有外部网络服务使用模拟响应。
@@ -30,11 +31,25 @@ let user
 let answer = '正确'
 let count = 0
 let last
+const attempts = []
+const statuses = []
 async function upstream(url, options) {
     if (url.endsWith('/device/code'))
         return Response.json({ device_code: 'internal', user_code: 'TEST', interval: 0.001, expires_in: 60 })
     if (url.endsWith('/access_token')) return Response.json({ access_token: 'github' })
     if (url.endsWith('/user')) return Response.json(user)
+    if (env.AI_PRESET === 'qwen') {
+        assert.equal(url, 'https://ws-test.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions')
+        assert.equal(options.headers.Authorization, 'Bearer ' + env.QWEN_KEY)
+        last = JSON.parse(options.body)
+        attempts.push(last.model)
+        const status = statuses.shift()
+        if (status) return new Response(null, { status })
+        return Response.json({
+            choices: [{ message: { content: answer } }],
+            usage: { prompt_tokens: 100, completion_tokens: 10 },
+        })
+    }
     assert.equal(url, env.AI_PRESET ? 'https://open.bigmodel.cn/api/paas/v4/chat/completions' : env.AI_URL)
     assert.equal(options.headers.Authorization, 'Bearer ' + env.AI_KEY)
     const body = JSON.parse(options.body)
@@ -231,6 +246,61 @@ try {
         assert(!(await reply.text()).includes(aiKey))
     }
     console.log('PASS 智谱三模型、旧分配迁移、图文分流、题图退款与错误分类')
+    env.AI_PRESET = 'qwen'
+    env.QWEN_WORKSPACE = 'ws-test'
+    assert.equal((await (await fetch(host + '/health')).json()).ai, false)
+    env.QWEN_KEY = randomUUID()
+    const qwen = await call('admin/overview', admin)
+    assert(!JSON.stringify(qwen).includes(env.QWEN_KEY))
+    assert.equal(qwen.routes.chat, 'qwen3.7-flash')
+    assert.equal(qwen.routes.formula, 'qwen-vl-ocr')
+    await call('admin/route', admin, { task: 'grade', model: 'qwen-vl-ocr' }, 400)
+    await db.q("DELETE FROM limits WHERE key LIKE 'ai:%'")
+    const balance = (await me()).balance
+    answer = '收到'
+    statuses.push(429,429)
+    const chat = ai()
+    await call('ai', member, chat)
+    assert.deepEqual(attempts, ['qwen3.7-flash','qwen3.7-flash','qwen3.5-flash'])
+    assert.equal(last.enable_thinking, false)
+    const [bill] = await db.q('SELECT model,cost FROM calls WHERE request=$1', chat.request)
+    assert.equal(bill.model, 'qwen3.5-flash')
+    assert.equal(bill.cost, 0.00004)
+    assert.equal((await me()).balance, balance - 1)
+    statuses.push(503,503)
+    await call('ai', member, ai(), 502)
+    assert.equal((await me()).balance, balance - 1)
+    answer = '{"score":75,"feedback":"思路正确","suggestion":"写出定义"}'
+    await call('ai', member, { ...grade(), picture })
+    assert.equal(last.enable_thinking,true)
+    assert.equal(last.model,'qwen3.7-flash')
+    answer = '{"type":0,"text":"题目","opts":["1","2"]}'
+    await call('ai', member, formula())
+    assert.equal(last.model,'qwen-vl-ocr')
+    assert.equal(last.messages[0].content[0].image_url.url,picture)
+    assert.equal(last.enable_thinking,undefined)
+    await call('ai', member, {...formula(),images:[picture,picture]})
+    assert.equal(last.model,'qwen3.7-flash')
+    assert.equal(last.enable_thinking,false)
+    assert.equal(last.messages.at(-1).content.length,3)
+    assert((await call('admin/overview',admin)).daily[0].cost > 0)
+    const [primary] = qwenModels(env)
+    assert.equal(rates(primary, 32769).output, 2.4)
+    assert.equal(rates(primary, 262145).input, 1.2)
+    let active = 0
+    let peak = 0
+    const order = []
+    await Promise.all(Array.from({length: 9}, (_, i) => requestQwen(env, primary, ai(), async () => {
+        order.push(i)
+        peak = Math.max(peak, ++active)
+        await sleep(15)
+        active--
+        return new Response(null)
+    })))
+    assert.equal(peak, 4)
+    assert.deepEqual(order, [0,1,2,3,4,5,6,7,8])
+    console.log('PASS 每实例 4 并发、队列顺序与阶梯计价')
+    console.log('PASS 千问路由、OCR、手写、跨页、429 重试、备用模型计价与失败退款')
     await call('logout', member)
     await call('me', member, {}, 401)
     await db.q('UPDATE sessions SET expires=0')

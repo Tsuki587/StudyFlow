@@ -1,6 +1,7 @@
 import { tutorPrompt, tutorResult } from './tutor.mjs'
 import { check, owner, limit } from './db.mjs'
 import { tasks } from './plans.mjs'
+import { configure, requestQwen, rates } from './qwen.mjs'
 import { selectModel } from './models.mjs'
 import { formulaPrompt, formulaResult, kinds } from './formula.mjs'
 
@@ -66,10 +67,11 @@ async function reserve(db, uid, data, model) {
 async function settle(db, uid, request, model, ok, usage) {
     const input = usage?.prompt_tokens
     const output = usage?.completion_tokens
-    const price = (input * Number(model.input) + output * Number(model.output)) / 1e6
+    const tariff = model.tasks && model.name.startsWith('qwen') ? rates(model, input) : model
+    const price = (input * Number(tariff.input) + output * Number(tariff.output)) / 1e6
     await db.tx(async (q) => {
         const [row] = await q(
-            `UPDATE calls SET state=$1,input=$2,output=$3,cost=$4
+            `UPDATE calls SET state=$1,input=$2,output=$3,cost=$4,model=$7
             WHERE uid=$5 AND request=$6 AND state='pending' RETURNING credit`,
             ok ? 'success' : 'failed',
             input ?? null,
@@ -77,6 +79,7 @@ async function settle(db, uid, request, model, ok, usage) {
             Number.isFinite(price) ? price : null,
             uid,
             request,
+            model.name,
         )
         check(row, 409)
         if (!ok && row.credit) await q('UPDATE credits SET used=used-1 WHERE id=$1', row.credit)
@@ -145,8 +148,9 @@ function failure(error, status) {
 
 // 使用标准 Chat Completions。智谱 Flash 关闭长思考，给 FC 和 Android 留出回传时间。
 // https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash
-function options(model, prompt, preset) {
+function options(model, prompt, preset, task, signal) {
     const body = { model: model.name, messages: prompt, max_tokens: 4096 }
+    if (preset === 'qwen') configure(body, task)
     const flash = /^glm-4\.(5|7|6v)-flash$/i.test(model.name)
     const image = prompt.some((m) => Array.isArray(m.content))
     if (flash || (image && /^glm-4\.6v/i.test(model.name))) body.thinking = { type: 'disabled' }
@@ -165,7 +169,7 @@ function options(model, prompt, preset) {
     return {
         method: 'POST',
         redirect: 'error',
-        signal: AbortSignal.timeout(75000),
+        signal,
         headers: { Authorization: 'Bearer ' + model.key, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
     }
@@ -188,13 +192,21 @@ export async function complete(db, uid, data, env, send) {
         data = { ...data, task: data.picture ? 'handwriting' : 'grade' }
     }
     const prompt = promptFor(data)
-    const model = await selectModel(db.q, env, data.task)
+    let model = await selectModel(db.q, env, data.task)
     await reserve(db, uid, data, model.name)
     let reply, result, content
+    // 预扣一次，每次实际请求更新记账模型。读取完整响应后再归还排队槽。
+    async function invoke(target, signal) {
+        model = target
+        reply = undefined
+        reply = await send(model.url, options(model, prompt, env.AI_PRESET, data.task, signal))
+        if (reply.ok) result = await reply.json()
+        return reply
+    }
     try {
-        reply = await send(model.url, options(model, prompt, env.AI_PRESET))
+        if (env.AI_PRESET === 'qwen') await requestQwen(env, model, data, invoke)
+        else await invoke(model, AbortSignal.timeout(75000))
         check(reply.ok, 502)
-        result = await reply.json()
         content = parse(result.choices[0], data)
     } catch (error) {
         await settle(db, uid, request, model, false, result?.usage)

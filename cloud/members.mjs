@@ -185,5 +185,9 @@ export async function dashboard(q, data) {
         FROM calls GROUP BY task,model,state ORDER BY calls DESC`)
     const [totals] = await q(`SELECT (SELECT count(*) FROM users) users,
         count(*) cards,count(uid) redeemed FROM codes`)
-    return { users, codes, stats, totals, owner }
+    // 按发起时间归入北京时间自然日，失败但有用量的请求也计入成本。
+    const daily = await q(`SELECT to_char(to_timestamp(created / 1000.0) AT TIME ZONE 'Asia/Shanghai',
+        'YYYY-MM-DD') AS date, count(*) AS calls, count(cost) AS priced, sum(cost) AS cost
+        FROM calls WHERE state <> 'pending' GROUP BY 1 ORDER BY 1 DESC LIMIT 30`)
+    return { users, codes, stats, totals, owner, daily }
 }

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StudyFlow 0.7.0 · 阿里云部署手册</title>
+<title>StudyFlow 0.8.0 · 阿里云部署手册</title>
 <style>
 body{font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif;color:#203354;background:#f3f6fb;margin:auto;max-width:900px;padding:18px;overflow-wrap:anywhere}
 section,header{background:white;padding:clamp(16px,4vw,36px);border-radius:20px;margin:18px 0;border:1px solid #e4ebf6}
@@ -21,17 +21,35 @@ details{padding:10px 0;border-top:1px solid #e1e8f4}summary{cursor:pointer;font-
 @media print{section{break-inside:avoid}body{background:white}}
 </style>
 <header>
-<small>STUDYFLOW　/　0.7.0</small>
-<h1>第一次部署会员与云端 AI</h1>
+<small>STUDYFLOW　/　0.8.0</small>
+<h1>StudyFlow 云端 AI · 千问版</h1>
 <p>先上传函数，确认访问地址能用，再连接数据库、配置模型。全程使用阿里云控制台，无需 SSH 或在服务器安装软件。</p>
-<a href="#fc">上传函数</a>　<a href="#pg">连接数据库</a>　<a href="#vars">填写配置</a>　<a href="#use">手机后台</a>　<a href="#check">验收与排错</a>
+<a href="#qwen">已有函数切换千问</a>　<a href="#fc">上传函数</a>　<a href="#pg">连接数据库</a>　<a href="#vars">填写配置</a>　<a href="#use">手机后台</a>　<a href="#check">验收与排错</a>
 </header>
+<section id="qwen">
+<h2>已有 StudyFlow 函数，按这五步切换千问</h2>
+<ol>
+<li>进入<a href="https://bailian.console.aliyun.com/">阿里云百炼</a>，选择华北 2（北京）。在业务空间详情中复制 Workspace ID，在该空间创建<a href="https://help.aliyun.com/zh/model-studio/get-api-key">API Key</a>，确认能调用 qwen3.7-flash、qwen3.5-flash、qwen-vl-ocr。新密钥请当场保存到密码管理器。</li>
+<li>进入函数计算 FC → 华东 1（杭州）→ StudyFlow。先导出当前代码并记录原预设。保留现有启动命令、端口、VPC、数据库、GitHub、管理员和公网出口配置。建议函数执行超时 120 秒。</li>
+<li>在「代码 → 上传代码」上传 <b>StudyFlow-FC.zip</b>，部署代码。先保留旧预设，确认旧服务可用。使用版本别名的触发器需在最终配置完成后发布新版本并更新别名。</li>
+<li>「编辑环境变量」中逐项新增或修改以下三项。保留其他变量，保存并部署。密钥不要填在客户端或管理页面，也不要发送到聊天或公开仓库。
+<table><tr><th>变量名</th><th>值</th></tr>
+<tr><td>QWEN_WORKSPACE</td><td>北京业务空间 ID 原文，不填网址、花括号、空间名称或账号 ID</td></tr>
+<tr><td>QWEN_KEY</td><td>同一空间的百炼 API Key，不加 Bearer 前缀</td></tr>
+<tr><td>AI_PRESET</td><td><code>qwen</code>，替换旧值 glm-free</td></tr></table>
+</li>
+<li>刷新新版 StudyFlow-Admin.html 或函数的 /admin，检查部署，再登录「云端 AI」。确认出现千问提示，点击「测试云端问答」。再用 App 的云端模式试一题带分式的题图和一次手写批改。刷新后台查看模型及每日成本。/health 的 ai=true 仅代表有配置。</li>
+</ol>
+<p>默认答疑、出题、文字识别及批改使用 Qwen3.7-Flash。只有文字和手写批改开启思考。题图转 LaTeX 的单张截图默认交给 Qwen-VL-OCR，跨页题用 Flash。普通本地 PDF 导入不会自动上传整份文件。若 OCR 经常报格式错误，可在任务分配中将题图转 LaTeX 改为 Flash。</p>
+<p>每个实例最多同时执行四个千问任务。429 等待一秒重试一次，仍限流或 5xx 只切换一次备用模型。3.7 切 3.5，3.5 或 OCR 切 3.7。鉴权失败、网络超时及结果格式错误不再请求。排队和调用共用 75 秒。一次任务最多扣一次权益。</p>
+<aside>当前不设每日预算。费用以北京地域公开阶梯价和最终响应的用量估算，按北京时间归日。缓存折扣、免费额度、未返回用量的请求等可能造成差异，以百炼账单为准。401/403 检查空间及密钥，404 检查模型权限和空间 ID，429 检查限流或欠费。需要回退时，确认原 AI_KEY 仍有效，将 AI_PRESET 改回 glm-free 并部署。若新代码无法启动，恢复先前导出的 ZIP 和原配置。</aside>
+</section>
 <section>
 <h2>先认清三个文件</h2>
 <ul>
 <li><b>StudyFlow-FC.zip</b> 是唯一需要上传到函数计算的文件。保持原样，不要解压再套一层目录。</li>
 <li><b>StudyFlow-Admin.html</b> 在电脑上用 Edge 或 Chrome 直接打开。手机浏览器版也已打包到函数的 <code>/admin</code> 路径。</li>
-<li><b>StudyFlow-v0.7.0.apk</b> 在平板安装。覆盖前建议在旧版设置里导出完整备份。服务上线后再连接会员中心。</li>
+<li><b>StudyFlow-v0.8.0.apk</b> 在平板安装。覆盖前建议在旧版设置里导出完整备份。服务上线后再连接会员中心。</li>
 </ul>
 <aside>FC、数据库、域名、流量、备份和模型调用可能分别收费。先做第一步，核对控制台费用和预算后再决定是否创建 RDS。不要把环境变量、口令、验证码、密钥或整批兑换码发给别人。</aside>
 </section>
@@ -82,10 +100,10 @@ details{padding:10px 0;border-top:1px solid #e1e8f4}summary{cursor:pointer;font-
 <tr><td>GITHUB_CLIENT_ID</td><td><code>Ov23liOIqqco0Wcrrpqe</code>。这是已有 StudyFlow OAuth 应用的公开 ID。到 <a href="https://github.com/settings/developers">GitHub OAuth Apps</a> 确认已启用 Device Flow。无需 Client Secret。</td></tr>
 <tr><td>ADMIN_SECRET</td><td>密码管理器生成的独立随机口令，至少 20 位，建议 32 位以上。保存在你自己的密码管理器。</td></tr>
 <tr><td>WEB_ORIGIN</td><td>运营后台的 HTTPS 域名，如 <code>https://study.example.com</code>，末尾不加斜杠和路径。只用本机 HTML 时可暂不填。正式手机网页必须填。</td></tr>
-<tr><td>AI_PRESET</td><td>智谱免费模型填 <code>glm-free</code>，只需另填 AI_KEY。启用后使用智谱标准 API，忽略 AI_URL、AI_MODEL、AI_EXTRA 和单价配置。自定义部署不填此项。</td></tr>
+<tr><td>AI_PRESET</td><td>千问填 <code>qwen</code> 并使用上方两个 QWEN 变量。智谱免费模型填 <code>glm-free</code>，只需另填 AI_KEY。启用后使用智谱标准 API，忽略 AI_URL、AI_MODEL、AI_EXTRA 和单价配置。自定义部署不填此项。</td></tr>
 <tr><td>AI_URL</td><td>自定义服务用 OpenAI 兼容 Chat Completions 的完整 HTTPS 请求地址，例 <code>https://api.deepseek.com/chat/completions</code>。不填查询串或密钥。</td></tr>
 <tr><td>AI_MODEL</td><td>服务商后台已开通的准确模型 ID。首次连接可先不填 AI 三项，先验证登录和兑换。</td></tr>
-<tr><td>AI_KEY</td><td>用于云端模型的 API Key 原文，不加 Bearer 前缀。先在供应商处设置消费上限。</td></tr>
+<tr><td>AI_KEY</td><td>仅智谱和自定义模式使用的 API Key 原文，不加 Bearer 前缀。先在供应商处设置消费上限。</td></tr>
 <tr><td>FREE_CALLS</td><td>可选。默认 10，每个首次登录的 GitHub 账号赠送一次。填 0 关闭新赠送。旧账号余额不变。</td></tr>
 <tr><td>INPUT_PRICE / OUTPUT_PRICE</td><td>可选，分成两个变量。按人民币元 / 百万 token 填数字。不填就显示未计价。</td></tr>
 <tr><td>AI_EXTRA</td><td>可选。多模型使用 JSON 数组，示例如下。名称需唯一，每个模型有自己的 key。</td></tr>
@@ -98,7 +116,7 @@ details{padding:10px 0;border-top:1px solid #e1e8f4}summary{cursor:pointer;font-
 <ol>
 <li>正式域名绑定后，手机浏览器访问 <code>https://你的正式域名/admin</code>，可添加到主屏幕。电脑也可使用本机后台文件。页面会提示输入管理口令，再以 Tsuki587 完成 GitHub 设备授权。仅数字 ID 238653660 可进入。不要批准来源不明的设备码。</li>
 <li>新版后台点「云端 AI → 测试云端问答」，确认收到回复，再试一题手写批改。智谱预设使用 <a href="https://docs.bigmodel.cn/cn/guide/models/free/glm-4.7-flash">GLM-4.7-Flash</a> 讲解、出题和文字批改，<a href="https://docs.bigmodel.cn/cn/guide/models/free/glm-4.5-flash">GLM-4.5-Flash</a> 识别题库文字。两者可按任务切换。带图手写批改和题图转 LaTeX 仅用 <a href="https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash">GLM-4.6V-Flash</a>。三者关闭深度思考。免费范围和限流以智谱为准，不自动转付费模型。</li>
-<li>升级已有函数时仅上传新 ZIP，保留数据库、网络、GitHub 与管理口令。更新 AI_PRESET、AI_KEY 后重新部署并打开新版后台文件。无须重新建表。自定义服务请为手写和题图分别指定支持图片的模型。</li>
+<li>升级已有函数时仅上传新 ZIP，保留数据库、网络、GitHub 与管理口令。按所选预设更新相应变量后重新部署并打开新版后台文件。无须重新建表。自定义服务请为手写和题图分别指定支持图片的模型。</li>
 <li>「兑换码」选套餐、张数、兑换期限，点生成。先下载 Excel 妥善保存，切换页面、会话超时或刷新可能丢失明码。按尾号复制单张卡，人工确认收款后私下发给用户。过期或作废的卡不能兑换。不要把卡发到公开 Issue。</li>
 <li>用户打开「个人中心」，用 GitHub 登录或给本机邮箱绑定 GitHub。进入「会员中心 → 查看权益」，填同一服务地址并再次授权，确认绑定的用户名后粘贴兑换码。换设备用同一 GitHub ID 和同一服务连接即可。题库用 WebDAV 或完整备份迁移。</li>
 <li>若需手动开通，用户要先连接会员中心。在后台「会员管理」搜索 GitHub 数字 ID，核对账号后开通、续期或取消。取消会撤销当前和待生效会员的附带额度，保留单独购买的加量包。</li>

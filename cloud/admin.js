@@ -238,7 +238,7 @@ function ai(data) {
         const select = document.createElement('select')
         for (const m of data.models) {
             if (m.tasks && !m.tasks.includes(task)) continue
-            const label = data.preset === 'glm-free' ? m.name : m.name + ' · ' + m.host
+            const label = ['qwen','glm-free'].includes(data.preset) ? m.name : m.name + ' · ' + m.host
             select.add(new Option(label, m.name))
         }
         if (data.routes[task]) select.value = data.routes[task]
@@ -249,6 +249,9 @@ function ai(data) {
         return [name, select, save]
     })
     table('list', ['用途', '模型与服务商', '操作'], data.models.length ? rows : [])
+    table('daily', ['日期', '已结束', '已计价', '预估成本'], data.daily.map(row => [
+        row.date, row.calls, row.priced, row.cost === null ? '未计价' : '¥' + row.cost.toFixed(6),
+    ]))
     const state = { pending: '处理中', success: '成功', failed: '失败' }
     table(
         'stats',
@@ -302,6 +305,9 @@ async function refresh() {
             ? '智谱免费模型 · 文字任务可切换模型。带手写图的批改和公式识图自动使用 GLM-4.6V-Flash。'
             : '上游地址和密钥在 FC 环境变量中配置。模型调整后请在这里更新任务分配。',
     ][tab]
+    if (tab === 2 && data.preset === 'qwen') {
+        el('note').textContent = '千问 · 批改开启思考。单页题图默认走 OCR，跨页自动改用 Flash。限流重试一次，持续限流或 5xx 切换备用千问。'
+    }
     el('issue').hidden = tab !== 0
     el('usage').hidden = tab !== 2
     el('probe').hidden = tab !== 2
