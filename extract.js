@@ -32,7 +32,10 @@ function pageFurniture(row) {
     return row.y < 0.08 && titleHeader.test(text)
 }
 
-export async function extract(file, images, pages, scan, layout, report) {
+// 可选的 signal 用于导入中取消；autoScan 只对文字层明显缺失或乱码的 PDF 页自动改走离线 OCR。
+export async function extract(file, images, pages, scan, layout, report, options = {}) {
+    const { signal, autoScan = false } = options
+    if (signal?.aborted) throw new DOMException('已取消导入。', 'AbortError')
     const isImage = file.type.startsWith('image/') || /\.(png|jpg|jpeg|webp)$/i.test(file.name)
     const bytes = isImage ? null : new Uint8Array(await file.arrayBuffer())
     // 课程平台常把 .docx 直接改名为 .doc，按文件内容而不是扩展名选择 Word 解析器。
@@ -49,6 +52,7 @@ export async function extract(file, images, pages, scan, layout, report) {
     const rows = []
     try {
         for (let n = 1; n <= (pdf?.numPages || 1); n++) {
+            if (signal?.aborted) throw new DOMException('已取消导入。', 'AbortError')
             const canvas = document.createElement('canvas')
             const ctx = canvas.getContext('2d')
             const title = pdf ? file.name + ' · 第 ' + n + ' 页' : file.name
@@ -61,6 +65,11 @@ export async function extract(file, images, pages, scan, layout, report) {
                 canvas.height = view.height
                 const parts = scan ? [] : pdfParts((await page.getTextContent()).items, view)
                 lines = readingOrder(parts, layout)
+                if (!scan && autoScan) {
+                    const text = lines.map((row) => row.text).join('').replace(/\s/g, '')
+                    const bad = (text.match(/[\uFFFD\u0000-\u0008\uE000-\uF8FF]/g) || []).length
+                    if (text.length < 20 || bad * 5 > text.length) lines = []
+                }
                 await page.render({ canvasContext: ctx, viewport: view }).promise
                 lines = workedPage(lines, parts, ctx) || lines
                 page.cleanup()
@@ -81,6 +90,7 @@ export async function extract(file, images, pages, scan, layout, report) {
                 report('正在离线识别 ' + title)
                 lines = await recognize(canvas, layout)
             }
+            if (signal?.aborted) throw new DOMException('已取消导入。', 'AbortError')
             rows.push(
                 ...lines
                     .filter((row) => row.worked || !pageFurniture(row))

@@ -14,15 +14,26 @@ const tasks = {
     backup: '限流备用',
 }
 
+function currentModels() {
+    const config = loadAI()
+    if (connected()) config.profiles.push({ id: hosted, name: 'StudyFlow 云端 AI' })
+    return config
+}
+
 // 助手和导入窗口各自持有临时选择，关闭后仍按设置中的分工调用。
 export function useModel(task, follow) {
-    const [ai] = useState(() => {
-        const config = loadAI()
-        if (connected()) config.profiles.push({ id: hosted, name: 'StudyFlow 云端 AI' })
-        return config
-    })
+    const [ai, reload] = useState(currentModels)
     // 未指定图像模型时，沿用旧版「题库识别」的临时选择。
     const [selection, choose] = useState(() => task === 'formula' ? ai.routes.formula : assigned(ai, task))
+    useEffect(() => {
+        function refresh() {
+            const next = currentModels()
+            reload(next)
+            choose(task === 'formula' ? next.routes.formula : assigned(next, task))
+        }
+        window.addEventListener('study-ai-changed', refresh)
+        return () => window.removeEventListener('study-ai-changed', refresh)
+    }, [task])
     const id = selection || follow
     const picker = ai.profiles.length ? (
         <label className="line aiPick">
@@ -271,6 +282,7 @@ export function Models() {
         try {
             const old = loadAI()
             saveAI(ai)
+            window.dispatchEvent(new Event('study-ai-changed'))
             for (const item of old.profiles) {
                 if (!profiles.some((m) => m.id === item.id)) forgetUsage(item)
             }

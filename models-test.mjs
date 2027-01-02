@@ -122,7 +122,10 @@ try {
     await close()
     await click('我的题库')
     await click('导入题库')
-    await click('AI 识别')
+    await page.locator('.importBar').getByRole('button', { name: '高级设置', exact: true }).click()
+    await page.locator('.importSheet').waitFor()
+    await page.locator('.importSheet').getByRole('button', { name: 'AI 识别', exact: true }).click()
+    await page.locator('.importSheet').getByRole('button', { name: '关闭面板', exact: true }).click()
     await page
         .locator('input[multiple]')
         .setInputFiles({
@@ -130,16 +133,19 @@ try {
             mimeType: 'text/plain',
             buffer: Buffer.from('1. 题干 A. 甲 B. 乙'),
         })
-    await click('AI 识别 1 题')
+    await page.getByRole('button', { name: 'AI 识别 1 题', exact: true }).click()
+    await page.locator('.sfModal').getByRole('button', { name: '确认识别', exact: true }).click()
     await page.getByText(/AI 已整理/).waitFor()
-    await page.getByText('AI 辅助出题与补全').click()
+    await click('批量操作')
     await click('批量生成缺失答案和解析')
+    await page.locator('.sfModal').getByRole('button', { name: '确认生成', exact: true }).click()
     await page.getByText(/已标记 AI 生成内容/).waitFor()
     const chat = [deep, 'deepseek-flash', 'Bearer key-chat']
     const reader = [silicon, 'Qwen/Qwen3-8B', 'Bearer key-read']
     const writer = [old, 'old', 'Bearer key-old']
     assert.deepEqual(calls, [chat, chat, chat, writer, reader, reader, writer])
-    await close()
+    await page.locator('.importBar').getByRole('button', { name: '返回导入首页', exact: true }).click()
+    await page.locator('.importBar').getByRole('button', { name: '返回题库', exact: true }).click()
     await settings()
     await click('3 · 高数助教')
     await page.locator('.aiUsage summary').click()

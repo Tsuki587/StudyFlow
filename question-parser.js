@@ -314,8 +314,27 @@ function blocksOf(rows) {
             line = (block.num + 1) + '. ' + line
         }
         const match = line.match(number)
-        const subitem = match?.[2] && block && !block.parenthesized &&
-            (block.hint >= 4 || (block.hint === 3 && /[：:]$/.test(block.lines[0])))
+        // 填空题的多个空可能按 (1)(2) 分段落书写答案；上一题答案已以 (1) 开头时，
+        // 后续 (2) 是同一题的空位，不是新题，不能拆走它的答案。
+        const numberedBlanks = block?.lines.some((value) => solution.test(value) && /\(\s*1\s*\)/.test(value))
+        const numberedAnswer = block?.lines.some(
+            (value) => /^\s*1\s*[:：]/.test(value) || (solution.test(value) && /1\s*[:：]/.test(value)),
+        )
+        const colonSubitem =
+            match?.[3] &&
+            /[:：]/.test(match[0]) &&
+            block &&
+            !block.parenthesized &&
+            block.hint >= 4 &&
+            numberedAnswer &&
+            Number(match[3]) > 1
+        const subitem =
+            (match?.[2] &&
+                block &&
+                !block.parenthesized &&
+                (block.hint >= 4 ||
+                    (block.hint === 3 && (/[：:]$/.test(block.lines[0]) || numberedBlanks)))) ||
+            colonSubitem
         if (match && !subitem) line = line.slice(match[0].length)
         const tag = line.match(inlineType)
         if (tag) line = line.slice(tag[0].length)

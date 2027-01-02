@@ -1,12 +1,13 @@
 {
     "name": "studyflow",
-    "version": "0.8.3",
+    "version": "0.8.4",
     "private": true,
     "type": "module",
     "scripts": {
         "start": "node account-web.mjs",
         "build": "node build.mjs",
-        "test": "node parser-test.mjs && node import-test.mjs && node doc-test.mjs && node shelf-test.mjs && node swipe-test.mjs && node models-test.mjs && node test.mjs && node ocr-test.mjs && node integration.mjs && node account-test.mjs && node updater-test.mjs && node format-test.mjs && node worked-test.mjs && node grading-test.mjs && node feedback-test.mjs && node discover-test.mjs"
+        "audit:real": "node real-import-audit.mjs",
+        "test": "node parser-test.mjs && node import-test.mjs && node intake-test.mjs && node intake-tools-test.mjs && node smart-import-test.mjs && node intake-layout-test.mjs && node doc-test.mjs && node shelf-test.mjs && node swipe-test.mjs && node models-test.mjs && node test.mjs && node ocr-test.mjs && node integration.mjs && node account-test.mjs && node updater-test.mjs && node format-test.mjs && node worked-test.mjs && node grading-test.mjs && node feedback-test.mjs && node discover-test.mjs"
     },
     "dependencies": {
         "@tesseract.js-data/chi_sim": "1.0.0",

@@ -191,14 +191,20 @@ function Popup({ name, data, api }) {
                 }
             }}
         >
-            <div className={'stack popup ' + (name === 'ai' ? 'assistant' : '')}>
-                <div className="line">
-                    <h2>{name === 'sponsor' ? data.name + '赞赏码' : heads[name]}</h2>
-                    <div className="grow" />
-                    <button title="关闭" onClick={() => open('')}>
-                        <X />
-                    </button>
-                </div>
+            <div
+                className={
+                    'stack popup ' + (name === 'ai' ? 'assistant ' : '') + (name === 'import' ? 'importPopup' : '')
+                }
+            >
+                {name !== 'import' && (
+                    <div className="line">
+                        <h2>{name === 'sponsor' ? data.name + '赞赏码' : heads[name]}</h2>
+                        <div className="grow" />
+                        <button title="关闭" onClick={() => open('')}>
+                            <X />
+                        </button>
+                    </div>
+                )}
                 {name === 'sponsor' && (
                     <img className="expandedCode" alt={data.name + '赞赏码'} src={data.image} />
                 )}
@@ -397,6 +403,12 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
                 overlay.dispatchEvent(new Event('cancel', { cancelable: true }))
                 return true
             }
+            const sheet = document.querySelector('.importSheet[open]')
+            if (sheet) {
+                sheet.dispatchEvent(new Event('cancel', { cancelable: true }))
+                return true
+            }
+            if (modal.name === 'import' && window.studyImportBack?.()) return true
             if (modal.name) {
                 open('')
             } else if (run) {

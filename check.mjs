@@ -39,22 +39,22 @@ export async function exercise(page, click, title, shot) {
     await pdfPage.setContent('<div>1. 5 + 3 = ?</div><div>A. 8 B. 6</div><div>答案：A</div>')
     const pdf = await pdfPage.pdf()
     await pdfPage.close()
+    await page.locator('.importBar').getByRole('button', { name: '高级设置', exact: true }).click()
     await page.getByPlaceholder('选择或输入科目').fill('测试课')
+    await page.locator('.importSheet').getByRole('button', { name: '关闭面板', exact: true }).click()
     await page.locator('input[multiple]').setInputFiles([
         { name: '第一课.docx', mimeType: 'application/zip', buffer: Buffer.from(docx) },
         { name: '第二课.pdf', mimeType: 'application/pdf', buffer: pdf },
     ])
-    await page
-        .locator('dialog .no')
-        .filter({ hasText: '读取失败' })
-        .or(page.getByText('确认导入 2 题'))
-        .waitFor({ timeout: 12000 })
-    console.log(await page.locator('dialog .no').textContent())
+    await page.getByText('确认导入 2 题').waitFor({ timeout: 12000 })
+    console.log(await page.locator('dialog .importNotice').last().textContent())
+    await page.getByRole('button', { name: '编辑', exact: true }).click()
     console.log(
         '导入预览',
         await page.locator('.edit textarea, .edit input').evaluateAll((nodes) => nodes.map((n) => n.value)),
     )
     await click('确认导入 2 题')
+    await click('查看题库')
     await click('新建练习')
     await click('顺序练习')
     await click('开始练习')

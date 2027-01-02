@@ -68,6 +68,9 @@ await p.route('**/*', (route) =>
 await p.goto(url)
 await p.getByText('个人空间', { exact: true }).first().waitFor()
 await p.getByRole('button', { name: '导入题库' }).tap()
+await p.locator('.importBar').getByRole('button', { name: '高级设置', exact: true }).tap()
+await p.getByPlaceholder('选择或输入科目').fill('测试')
+await p.locator('.importSheet').getByRole('button', { name: '关闭面板', exact: true }).tap()
 const text = '1. 旧版试题\rA. 甲 B. 乙\r答案：B\r'
 const word = Buffer.alloc(1024)
 word.writeUInt32LE(text.length, 0x4c)
@@ -89,14 +92,16 @@ await p.locator('input[multiple]').setInputFiles([
     { name: '示例.doc', mimeType: 'application/msword', buffer: CFB.write(cfb, { type: 'buffer' }) },
     { name: '公式.docx', mimeType: 'application/zip', buffer: Buffer.from(modern) },
 ])
-await p.getByPlaceholder('选择或输入科目').fill('测试')
 await p.getByText('确认导入 2 题').waitFor()
+await p.getByRole('button', { name: '编辑', exact: true }).tap()
 assert.equal(await p.getByPlaceholder('题干', { exact: true }).inputValue(), '旧版试题')
 assert.equal(await p.getByPlaceholder('参考答案，选择题填字母，留空则自评').inputValue(), 'B')
 await p.getByRole('button', { name: '下一题', exact: true }).tap()
+await p.getByRole('button', { name: '编辑', exact: true }).tap()
 await p.locator('.edit .katex').first().waitFor()
 await p.getByRole('button', { name: '确认导入 2 题' }).tap()
-await p.getByText('已导入 2 道题', {exact:true}).waitFor()
+await p.getByText('已导入 2 道题目', {exact:true}).waitFor()
+await p.getByRole('button', { name: '查看题库', exact: true }).tap()
 await p.getByRole('button', { name: '设置', exact: true }).tap()
 await p.getByRole('button', { name: '导出备份' }).tap()
 console.log(

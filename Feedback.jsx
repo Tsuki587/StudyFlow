@@ -27,7 +27,7 @@ function Toast({ notice, enabled, close }) {
 function Modal({ request, finish }) {
     const ref = useRef()
     const input = useRef()
-    const { title, message, action, kind, initial } = request
+    const { title, message, action, kind, initial, cancel } = request
     const Icon = kind === 'danger' ? TriangleAlert : kind === 'input' ? FolderPen : Info
     useLayoutEffect(() => {
         const dialog = ref.current
@@ -65,7 +65,7 @@ function Modal({ request, finish }) {
                 {kind === 'input' && <input ref={input} defaultValue={initial} aria-label={title} />}
                 <div className="sfActions">
                     <button type="button" onClick={() => finish(null)}>
-                        取消
+                        {cancel || '取消'}
                     </button>
                     {kind === 'choice' ? (
                         ['本地', '云端'].map((label) => (

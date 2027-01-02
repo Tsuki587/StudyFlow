@@ -229,6 +229,30 @@ const filled = parseQuestions(
 assert.equal(filled[0].answer, 'B')
 assert.equal(filled[0].text, '马克思主义认为世界的统一性在于（　）。')
 
+// 填空题多个空用 (1)(2) 分段落写答案时，后续空位不能变成没有答案的新题。
+const blankAnswer = parseQuestions(
+    '二、填空题\n36. 从 ____、____ 认识世界\n答案：(1) 实践\n(2) 主体\n37. 下一题 ____\n答案：X',
+    '',
+    '马原',
+)
+assert.equal(blankAnswer.length, 2)
+assert.equal(blankAnswer[0].source.num, 36)
+assert.equal(blankAnswer[0].answer, '(1) 实践\n(2) 主体')
+assert.equal(blankAnswer[1].source.num, 37)
+assert.equal(blankAnswer[1].answer, 'X')
+
+// 主观题答案本身用“1：…；2：…”分点书写时，后续分点仍是答案，不是新题。
+const listedAnswer = parseQuestions(
+    '三、简答题\n1. 请说明本章的结构。\n答案：1：世界的物质统一性；\n2：普遍联系与永恒发展；\n3：对立统一规律。\n2. 下一题题干。',
+    '',
+    '马原',
+)
+assert.equal(listedAnswer.length, 2)
+assert.equal(listedAnswer[0].source.num, 1)
+assert.match(listedAnswer[0].answer, /2：普遍联系与永恒发展/)
+assert.match(listedAnswer[0].answer, /3：对立统一规律/)
+assert.equal(listedAnswer[1].source.num, 2)
+
 // 行首“10 分）”属于上一题的分数，不是第 10 题；独立的版式行也不进入题干。
 const score = parseQuestions(
     ['四、计算题', '26. 计算题题干', '(1)小问', '10 分）', '考号', '（ ）'].join('\n'),

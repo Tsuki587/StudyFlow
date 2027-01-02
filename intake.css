@@ -1,49 +1,788 @@
+/* 导入题库：主页只保留上传、真实 AI 状态和三个快捷入口，专业参数收进面板。 */
 dialog:has(.intake) {
-    width: min(740px, 96vw);
+    width: min(940px, 96vw);
     max-height: 94dvh;
+    overflow: auto;
+    scroll-padding-bottom: 96px;
 }
-dialog:has(.intake .checks) {
+dialog:has(.intake.stage-preview) {
     width: min(1240px, 96vw);
 }
-.intake fieldset {
-    border: none;
+.importPopup {
     padding: 0;
-    margin: 0;
-    min-width: 0;
+    gap: 0;
+    min-height: min(76dvh, 760px);
+}
+.app .popup.importPopup {
+    padding: 0;
+    gap: 0;
+}
+.importPopup .intake {
+    flex: 1;
+}
+.intake {
+    --panel: var(--surface);
+    --tint: color-mix(in srgb, var(--blue) 7%, var(--surface));
+    --danger: #d34a58;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    min-width: 0;
+    min-height: inherit;
+    font-size: 15px;
+}
+.intake > main {
+    overflow: visible;
+}
+.intake small {
+    white-space: normal;
+}
+.importHome > *,
+.processPage > *,
+.previewPage > *,
+.donePage > * {
+    margin: 0;
+}
+.app.dark .intake {
+    --danger: #ff9aa5;
+}
+.intake button,
+.intake input,
+.intake select,
+.intake textarea {
+    min-width: 0;
 }
 .intake details {
     margin: 0;
 }
 .intake summary {
-    padding: 6px 0;
+    padding: 10px 0;
 }
 .intake [role='status']:not(:empty) {
-    margin: 12px 0;
+    margin: 0;
 }
-.intake .checks {
-    border-top: 1px solid var(--line);
-    margin-top: 16px;
-    padding-top: 14px;
+.importBar {
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 68px;
+    padding: 12px clamp(16px, 2.4vw, 26px);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+    backdrop-filter: blur(18px) saturate(1.25);
 }
-.compare {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.importBar h2 {
+    font-size: 20px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+.barTitle {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+.barTitle small {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+.barActions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    flex: none;
+}
+.iconButton {
+    display: inline-grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    padding: 0;
+    flex: none;
+    border-radius: 14px;
+}
+.barButton {
+    min-height: 38px;
+    padding: 0 9px;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--muted);
+    border-radius: 12px;
+}
+.barButton:hover {
+    background: var(--soft);
+    color: var(--blue);
+}
+.barButton.batchTop {
+    background: var(--soft);
+    color: var(--blue);
+    padding-inline: 11px;
+}
+.barButton.batchTop:hover {
+    background: var(--blue);
+    color: var(--surface);
+}
+.importHome {
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: clamp(18px, 3.2vw, 34px) clamp(16px, 4vw, 48px) 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 22px;
+    flex: 1;
+}
+.importHome > * {
+    width: 100%;
+    max-width: 660px;
+    margin-inline: auto;
+}
+.importHero {
+    padding: 1.5px;
+    border-radius: 30px;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--blue) 78%, white),
+        #a78bfa 42%,
+        #67e8f9 72%,
+        #f9a8d4
+    );
+    box-shadow:
+        0 22px 54px color-mix(in srgb, var(--blue) 13%, transparent),
+        0 2px 6px color-mix(in srgb, var(--blue) 7%, transparent);
+    animation: intakeRise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.heroInner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     gap: 20px;
+    padding: 19px clamp(16px, 5vw, 38px) 25px;
+    border-radius: 28.5px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(20px) saturate(1.1);
 }
-.compare .original {
+.heroTop {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    min-height: 34px;
+}
+.aiStatus {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    min-height: 0;
+    padding: 4px 5px;
+    border-radius: 12px;
+    color: var(--muted);
+    background: transparent;
+    text-align: right;
+    white-space: normal;
+    line-height: 1.35;
+}
+.aiStatus:hover {
+    background: var(--soft);
+}
+.aiStatusMain {
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--ink);
+    letter-spacing: 0.005em;
+}
+.aiStatusSub {
+    font-size: 11px;
+    color: var(--muted);
+}
+.formatRow {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: clamp(8px, 2.8vw, 22px);
+    width: 100%;
+}
+.formatButton {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 48px;
+    min-height: 64px;
+    padding: 3px 6px;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+    transition:
+        transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        background-color 200ms ease;
+}
+.formatButton:hover {
+    background: color-mix(in srgb, var(--blue) 7%, transparent);
+    transform: translateY(-2px);
+}
+.formatButton:active {
+    transform: scale(0.96);
+}
+.formatIcon {
+    width: 36px;
+    height: 44px;
+    flex: none;
+    filter: drop-shadow(0 6px 7px color-mix(in srgb, var(--blue) 16%, transparent));
+    transition: transform 200ms ease;
+}
+.formatButton:hover .formatIcon {
+    transform: scale(1.04) rotate(-1.5deg);
+}
+.smartImport {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: min(292px, 100%);
+    height: 58px;
+    min-height: 58px;
+    padding: 0 25px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--blue) 84%, #5b8cff),
+        var(--blue) 54%,
+        color-mix(in srgb, var(--blue) 76%, #6d5dfc)
+    );
+    color: white;
+    font-size: 18px;
+    font-weight: 720;
+    letter-spacing: 0.01em;
+    box-shadow:
+        0 14px 30px color-mix(in srgb, var(--blue) 30%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    white-space: nowrap;
+    transition:
+        transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        box-shadow 220ms ease,
+        filter 220ms ease;
+}
+.smartImport::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.2) 43%, transparent 62%);
+    transform: translateX(-130%);
+    transition: transform 440ms ease;
+    pointer-events: none;
+}
+.app.dark .smartImport {
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--blue) 45%, #0b1d46),
+        color-mix(in srgb, var(--blue) 38%, #071535) 54%,
+        color-mix(in srgb, var(--blue) 42%, #23195c)
+    );
+}
+.smartImport:hover {
+    filter: brightness(1.03);
+    box-shadow:
+        0 18px 36px color-mix(in srgb, var(--blue) 34%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    transform: translateY(-1px);
+}
+.smartImport:hover::after {
+    transform: translateX(130%);
+}
+.smartImport:active {
+    transform: scale(0.972);
+    filter: brightness(0.97);
+}
+.smartImport b {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 700;
+}
+.smartImport b svg {
+    width: 11px;
+    height: 11px;
+}
+.heroHint {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+}
+.importNotice {
+    padding: 11px 14px;
+    border: 1px solid color-mix(in srgb, var(--blue) 14%, var(--line));
+    border-radius: 16px;
+    background: var(--tint);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.resumeCard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+    white-space: normal;
+    box-shadow: var(--shade);
+}
+.resumeCard:hover {
+    border-color: color-mix(in srgb, var(--blue) 30%, var(--line));
+    background: var(--tint);
+}
+.resumeIcon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border-radius: 12px;
+    background: var(--soft);
+    color: var(--blue);
+}
+.resumeCard strong {
+    display: block;
+    font-size: 14px;
+}
+.resumeCard small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.quickRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+.quickCard {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 66px;
+    padding: 10px 8px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: normal;
+    box-shadow: var(--shade);
+    transition:
+        transform 200ms ease,
+        border-color 200ms ease,
+        background-color 200ms ease;
+}
+.quickCard:hover {
+    border-color: color-mix(in srgb, var(--blue) 26%, var(--line));
+    background: var(--tint);
+    transform: translateY(-1px);
+}
+.quickCard:active {
+    transform: scale(0.975);
+}
+.quickIcon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 11px;
+    background: var(--soft);
+    color: var(--blue);
+}
+.quickCard span:last-child {
+    overflow-wrap: anywhere;
+}
+.advancedLink {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 54px;
+    padding: 14px 4px 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+    white-space: normal;
+    justify-content: flex-start;
+}
+.advancedLink:hover {
+    background: transparent;
+    color: var(--blue);
+}
+.advancedLink .grow {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.advancedLink strong {
+    font-size: 14px;
+}
+.advancedLink small {
+    color: var(--muted);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 处理阶段：只显示真实文件名、状态和当前任务，不绘制伪造进度条。 */
+.processPage {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: clamp(20px, 3.4vw, 32px) clamp(16px, 4vw, 44px) 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    flex: 1;
+}
+.processHead {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.processHead h3 {
+    font-size: 18px;
+    letter-spacing: -0.01em;
+}
+.processHead p {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.processPulse {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    margin-left: auto;
+    border-radius: 15px;
+    background: var(--soft);
+    color: var(--blue);
+    flex: none;
+}
+.processPulse svg,
+.status-working .fileMark svg {
+    animation: intakeSpin 1.1s linear infinite;
+}
+.fileList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.fileItem {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    min-width: 0;
+}
+.fileMark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 11px;
+    background: var(--soft);
+    color: var(--blue);
+}
+.fileItem .grow {
+    min-width: 0;
+}
+.fileItem strong {
+    display: block;
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.fileItem small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.fileItem p {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.fileState {
+    flex: none;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--blue);
+    font-size: 11px;
+    font-weight: 600;
+}
+.status-done .fileMark {
+    color: color-mix(in srgb, #0f8a62 86%, var(--ink));
+    background: color-mix(in srgb, #10b981 15%, var(--surface));
+}
+.status-done .fileState {
+    color: color-mix(in srgb, #0f8a62 86%, var(--ink));
+    background: color-mix(in srgb, #10b981 14%, var(--surface));
+}
+.status-failed .fileMark,
+.status-failed .fileState {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+}
+.status-skipped,
+.status-cancelled {
+    opacity: 0.68;
+}
+.processActions {
+    display: flex;
+    justify-content: center;
+    padding-top: 4px;
+}
+.processActions button {
+    min-height: 44px;
+    padding-inline: 22px;
+}
+
+/* 核对阶段：概览、筛选、当前题和固定底部操作区。 */
+.previewPage {
+    --previewPad: clamp(14px, 2.5vw, 28px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 16px var(--previewPad) 0;
+    flex: 1;
+}
+.previewTop {
     display: flex;
     flex-direction: column;
     gap: 12px;
     min-width: 0;
+    scroll-margin-top: 80px;
 }
-.original > textarea {
-    min-height: 210px;
+.summaryCard {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 14px 16px;
+    border: 1px solid color-mix(in srgb, var(--blue) 18%, var(--line));
+    border-radius: 18px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--blue) 7%, var(--surface)), var(--surface) 72%);
+}
+.summaryMain {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+}
+.summaryMain strong {
+    font-size: 16px;
+    letter-spacing: -0.01em;
+}
+.summaryMain > span {
+    color: var(--muted);
+    font-size: 13px;
+}
+.undoInline {
+    min-height: 34px;
+    margin-left: auto;
+    padding: 0 10px;
+    font-size: 12px;
+}
+.summaryCard > small {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.65;
+}
+.suggestion {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 11px 13px;
+    border: 1px solid color-mix(in srgb, var(--blue) 16%, var(--line));
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--blue) 4%, var(--surface));
+}
+.suggestionIcon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 12px;
+    background: var(--soft);
+    color: var(--blue);
+}
+.suggestion .grow {
+    min-width: min(220px, 100%);
+}
+.suggestion strong {
+    display: block;
+    font-size: 14px;
+}
+.suggestion small {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+.suggestion button {
+    min-height: 38px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+.filterRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.filterChip {
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 550;
+}
+.filterChip.active {
+    border-color: transparent;
+    background: var(--blue);
+    color: var(--surface);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--blue) 20%, transparent);
+}
+.filterChip.active:hover {
+    color: var(--surface);
+}
+.moreFilter {
+    min-height: 38px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+}
+.fileLog {
+    border-top: 1px solid var(--line);
+}
+.fileLog summary {
+    padding: 7px 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+.fileLogRows {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 0 0 5px;
+}
+.fileLogRow {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.fileLogRow span {
+    min-width: 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+.fileLogRow.status-failed small {
+    color: var(--danger);
+}
+.questionNav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.questionNav select {
+    flex: 1;
+    min-height: 42px;
+    padding: 0 10px;
+    border-radius: 13px;
+    font-size: 13px;
+    background: var(--surface);
+}
+.questionNav button {
+    flex: none;
+    min-height: 42px;
+    padding: 0 11px;
+    font-size: 13px;
+}
+.paneTabs {
+    display: none;
+}
+.compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    min-width: 0;
+}
+.questionCompare {
+    scroll-margin-top: 84px;
+}
+.compare .original,
+.compare .result {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--surface);
+}
+.compare .original > textarea {
+    min-height: 200px;
     flex: 1;
     line-height: 1.8;
     background: var(--bg);
+    font-size: 13.5px;
 }
 .compare .original > .figure {
     margin: 0 auto;
@@ -51,20 +790,194 @@ dialog:has(.intake .checks) {
     border-radius: 8px;
     border: 1px solid var(--line);
 }
-.question .soft:enabled:hover,
-.intake .soft:enabled:hover {
-    color: var(--blue);
-    background: var(--soft);
+.paneHeading {
+    gap: 8px;
+    min-width: 0;
+}
+.paneHeading h3 {
+    font-size: 14px;
+    line-height: 1.4;
 }
 .original .keyText {
+    color: var(--muted);
+    font-size: 12.5px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 .original .crop {
     max-width: 520px;
 }
+.original small {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+.original > p {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.65;
+}
+.checkLabel {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.45;
+    white-space: normal;
+}
+.checkLabel.level0 {
+    color: #0f7656;
+    background: #e2f9ef;
+}
+.checkLabel.level1 {
+    color: #8b5a12;
+    background: #fff2d4;
+}
+.checkLabel.level2 {
+    color: #9d3342;
+    background: #ffe1e5;
+}
+.app.dark .checkLabel.level0 {
+    color: #79e6bd;
+    background: #0f766e3d;
+}
+.app.dark .checkLabel.level1 {
+    color: #ffd38a;
+    background: #9a641b3d;
+}
+.app.dark .checkLabel.level2 {
+    color: #ffb0b9;
+    background: #a832453d;
+}
+.editToggle {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+.questionMore {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 11px;
+}
 .compare .edit {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 9px;
+}
+.compare .edit .line {
+    flex-wrap: wrap;
+}
+.compare .edit textarea {
+    min-height: 84px;
+}
+.questionView {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+.questionTags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.questionType {
+    padding: 4px 9px;
+    border-radius: 8px;
+    background: var(--soft);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 650;
+}
+.questionText {
+    font-size: 15px;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+}
+.questionText .studyText,
+.readOptions .studyText,
+.qaDetails .studyText {
+    overflow-wrap: anywhere;
+}
+.readOptions {
+    display: flex;
+    flex-direction: column;
     gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14.5px;
+    line-height: 1.75;
+}
+.readOptions li {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+}
+.readOptions b {
+    flex: none;
+    color: var(--blue);
+}
+.readOptions span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.readTools {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+.qaDetails {
+    border-top: 1px solid var(--line);
+}
+.qaDetails summary {
+    padding: 10px 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+.qaDetails > :not(summary) {
+    margin-bottom: 10px;
+}
+.qaDetails small {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+.qaDetails .answerImages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.qaDetails .answerImages img,
+.answerImages img {
+    max-width: 100%;
+    max-height: 220px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: white;
+}
+.qaDetails .solutionImage,
+.solutionImage {
+    width: 100%;
+    max-height: 420px;
+    object-fit: contain;
+    border-radius: 10px;
+    background: white;
+}
+.formulaSource {
+    margin: 0 0 7px;
+    padding: 10px;
+    overflow: auto;
+    max-height: 220px;
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 .formulaPreview {
     background: var(--surface);
@@ -85,41 +998,593 @@ dialog:has(.intake .checks) {
 .formulaOption b {
     color: var(--blue);
 }
-.compare .stack {
-    gap: 12px;
+.questionActions {
+    gap: 8px;
 }
-.compare h3 {
-    line-height: 40px;
+.paperToggle {
+    color: var(--muted);
+    font-size: 12.5px;
 }
-.compare .edit .line {
-    flex-wrap: wrap;
-}
-.checkLabel {
-    padding: 4px 10px;
-    border-radius: 9px;
+.questionActions button {
+    min-height: 38px;
     font-size: 13px;
 }
-.level0 {
-    color: #127450;
-    background: #e0f9ed;
+.emptyPreview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 32px 16px;
+    border: 1px dashed var(--line);
+    border-radius: 18px;
+    color: var(--muted);
+    text-align: center;
 }
-.level1 {
-    color: #935711;
-    background: #fff2d4;
+.previewDock {
+    position: sticky;
+    bottom: 0;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 4px calc(-1 * var(--previewPad)) 0;
+    padding: 12px var(--previewPad) calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+    background: color-mix(in srgb, var(--surface) 89%, transparent);
+    backdrop-filter: blur(18px) saturate(1.2);
 }
-.level2 {
-    color: #a53242;
-    background: #ffe1e5;
+.previewDock .soft {
+    min-height: 46px;
+    padding-inline: 15px;
 }
-@media (max-width: 750px) {
+.previewDock .primary {
+    flex: 1;
+    max-width: 300px;
+    min-height: 48px;
+    padding-inline: 18px;
+    font-weight: 650;
+}
+
+/* 完成阶段 */
+.donePage {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: clamp(40px, 7vw, 76px) 20px calc(40px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 9px;
+    flex: 1;
+}
+.doneMark {
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--blue) 72%, #67e8f9), var(--blue));
+    color: white;
+    box-shadow: 0 18px 38px color-mix(in srgb, var(--blue) 28%, transparent);
+    animation: intakePop 520ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+.donePage h2 {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+}
+.doneCount {
+    color: var(--muted);
+    font-size: 15px;
+}
+.doneCount strong {
+    margin: 0 3px;
+    color: var(--blue);
+    font-size: 22px;
+}
+.doneMeta {
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+.doneActions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 350px;
+    margin-top: 20px;
+}
+.doneActions button {
+    flex: 1;
+    min-height: 48px;
+}
+
+/* 高级设置与批量操作面板 */
+dialog.importSheet {
+    position: fixed;
+    inset: 0;
+    width: min(480px, 94vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 0 0 auto;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 26px 0 0 26px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: -24px 0 70px #15295028;
+    animation: intakeSheetIn 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+dialog.importSheet::backdrop {
+    background: #0c1c394d;
+    backdrop-filter: blur(5px);
+}
+.importSheet .sheetHead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--line);
+}
+.importSheet .sheetHead h2 {
+    font-size: 19px;
+    letter-spacing: -0.01em;
+}
+.importSheet .sheetHead small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.importSheet .sheetBody {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    height: calc(100dvh - 76px);
+    padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.settingGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+}
+.settingGroup:last-child {
+    border-bottom: 0;
+}
+.settingGroup h3 {
+    font-size: 14px;
+    letter-spacing: 0.005em;
+}
+.settingField {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.settingField input,
+.settingField select {
+    width: 100%;
+    min-height: 42px;
+}
+.settingReadonly {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 13px;
+}
+.settingReadonly strong {
+    min-width: 0;
+    color: var(--ink);
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+.settingNote {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.68;
+}
+.checkLine {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    color: var(--ink);
+    font-size: 13.5px;
+    line-height: 1.55;
+}
+.checkLine input {
+    margin-top: 2px;
+}
+.fileButton {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    width: 100%;
+    border: 0;
+    border-radius: 12px;
+    background: var(--soft);
+    color: var(--blue);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.fileButton input[type='file'] {
+    display: none;
+}
+.settingPicker {
+    min-width: 0;
+}
+.settingPicker .aiPick {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.settingPicker .aiPick select {
+    flex: 1;
+    min-width: 0;
+    max-width: 70%;
+}
+.settingPicker .cloudNotice,
+.settingPicker > p {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+.modelConfig,
+.memberConfig {
+    margin-top: 2px;
+    border-top: 1px solid var(--line);
+}
+.modelConfig summary,
+.memberConfig summary {
+    padding: 10px 0;
+    font-size: 13px;
+}
+.modelConfig .aiModels,
+.memberConfig .memberBox {
+    margin-bottom: 4px;
+}
+.settingMessage {
+    color: var(--blue);
+    font-size: 12.5px;
+    line-height: 1.65;
+}
+.pasteInput {
+    min-height: 220px;
+    line-height: 1.7;
+}
+.helpBody {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.75;
+}
+.helpBody h3 {
+    margin-top: 8px;
+    color: var(--ink);
+    font-size: 14px;
+}
+.helpBody ol {
+    margin: 0;
+    padding-left: 20px;
+}
+.helpBody li {
+    margin: 4px 0;
+}
+.dangerText {
+    color: var(--danger);
+}
+.dangerText:hover {
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+}
+
+@keyframes intakeSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes intakeRise {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes intakePop {
+    from {
+        opacity: 0;
+        transform: scale(0.78);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+@keyframes intakeSheetIn {
+    from {
+        opacity: 0;
+        transform: translateX(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@media (max-width: 860px) {
     .compare {
         grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
     }
-    .original > textarea {
-        min-height: 140px;
+    .paneTabs {
+        display: flex;
+        gap: 6px;
+        padding: 3px;
+        width: fit-content;
+        max-width: 100%;
+        border-radius: 13px;
+        background: var(--bg);
     }
-    .intake .track > * {
-        padding: 0 3px;
+    .paneTabs button {
+        min-height: 36px;
+        padding: 0 13px;
+        border-radius: 10px;
+        color: var(--muted);
         font-size: 13px;
+    }
+    .paneTabs button.active {
+        background: var(--surface);
+        color: var(--blue);
+        box-shadow: 0 2px 8px #1e3a5f12;
+    }
+    .compare[data-pane='result'] .original,
+    .compare[data-pane='source'] .result {
+        display: none;
+    }
+    .compare .original,
+    .compare .result {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+}
+
+@media (max-width: 700px) {
+    dialog:has(.intake),
+    dialog:has(.intake.stage-preview) {
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        margin: 0;
+        border-radius: 0;
+    }
+    .importPopup {
+        min-height: 100dvh;
+    }
+    .intake {
+        min-height: 100dvh;
+    }
+    .importBar {
+        min-height: 62px;
+        padding: 10px 14px;
+        gap: 8px;
+    }
+    .importBar h2 {
+        font-size: 19px;
+    }
+    .barButton {
+        padding-inline: 7px;
+        font-size: 12px;
+    }
+    .iconButton {
+        width: 40px;
+        height: 40px;
+        min-height: 40px;
+    }
+    .app .intake > .importHome {
+        padding: 18px 16px calc(26px + env(safe-area-inset-bottom));
+        gap: 18px;
+    }
+    .importHero {
+        border-radius: 28px;
+    }
+    .heroInner {
+        border-radius: 26.5px;
+        padding: 17px 16px 22px;
+        gap: 18px;
+    }
+    .smartImport {
+        height: 56px;
+        min-height: 56px;
+        font-size: 17px;
+    }
+    .formatButton {
+        min-width: 46px;
+    }
+    .quickRow {
+        gap: 10px;
+    }
+    .quickCard {
+        min-height: 62px;
+        padding-inline: 4px;
+        gap: 7px;
+        font-size: 13px;
+    }
+    .quickIcon {
+        width: 32px;
+        height: 32px;
+    }
+    .advancedLink {
+        padding-top: 14px;
+    }
+    .app .intake > .processPage {
+        padding: 20px 16px calc(28px + env(safe-area-inset-bottom));
+    }
+    .app .intake > .previewPage {
+        --previewPad: 14px;
+        padding: 13px var(--previewPad) 0;
+        gap: 12px;
+    }
+    .paneHeading h3 {
+        font-size: 14px;
+    }
+    .previewDock {
+        padding-top: 10px;
+        padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    }
+    .previewDock .primary {
+        max-width: none;
+    }
+    .app .intake > .donePage {
+        padding: 56px 20px calc(40px + env(safe-area-inset-bottom));
+    }
+    dialog.importSheet {
+        width: 100%;
+        height: auto;
+        max-height: 88dvh;
+        margin: auto 0 0;
+        border-radius: 24px 24px 0 0;
+        animation-name: intakeSheetUp;
+    }
+    .importSheet .sheetHead {
+        padding: 16px 16px 12px;
+    }
+    .importSheet .sheetBody {
+        height: auto;
+        max-height: calc(88dvh - 72px);
+        padding: 14px 16px calc(22px + env(safe-area-inset-bottom));
+    }
+    .suggestion {
+        align-items: flex-start;
+    }
+    .suggestion .grow {
+        flex-basis: calc(100% - 50px);
+    }
+    .suggestion button {
+        flex: 1 1 auto;
+    }
+    .questionNav {
+        gap: 6px;
+    }
+    .questionNav button {
+        padding-inline: 9px;
+    }
+    .summaryMain strong {
+        font-size: 15.5px;
+    }
+}
+
+@media (max-width: 380px) {
+    .barTitle small {
+        display: none;
+    }
+    .importBar {
+        padding-inline: 10px;
+    }
+    .formatRow {
+        gap: 4px;
+    }
+    .formatButton {
+        min-width: 40px;
+        padding-inline: 2px;
+        font-size: 11px;
+    }
+    .formatIcon {
+        width: 30px;
+        height: 37px;
+    }
+    .heroInner {
+        padding-inline: 12px;
+    }
+    .smartImport {
+        width: min(260px, 100%);
+        padding-inline: 18px;
+        gap: 8px;
+    }
+    .quickRow {
+        gap: 8px;
+    }
+    .quickCard {
+        flex-direction: column;
+        gap: 5px;
+        min-height: 80px;
+        padding: 9px 4px;
+        font-size: 12.5px;
+    }
+    .previewDock .soft {
+        padding-inline: 10px;
+        gap: 5px;
+    }
+    .previewDock .primary {
+        padding-inline: 10px;
+        font-size: 14px;
+    }
+    .questionNav select {
+        font-size: 12px;
+        padding-inline: 7px;
+    }
+}
+@media (max-width: 350px) {
+    .importBar .barButton span {
+        display: none;
+    }
+    .importBar .barButton {
+        min-width: 38px;
+        padding-inline: 6px;
+    }
+}
+
+@keyframes intakeSheetUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .intake *,
+    .intake *::before,
+    .intake *::after,
+    dialog.importSheet {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
     }
 }

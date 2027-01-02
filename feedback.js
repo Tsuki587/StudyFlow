@@ -3,9 +3,9 @@ export function toast(message, tone = 'error', action) {
     window.dispatchEvent(new CustomEvent('study-toast', { detail: { message, tone, action } }))
 }
 
-export function modal(title, message, action, kind, initial) {
+export function modal(title, message, action, kind, initial, cancel) {
     return new Promise((resolve) => {
-        const detail = { title, message, action, kind, initial, resolve }
+        const detail = { title, message, action, kind, initial, cancel, resolve }
         window.dispatchEvent(new CustomEvent('study-modal', { detail }))
     })
 }

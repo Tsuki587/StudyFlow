@@ -60,7 +60,9 @@ async function device() {
 async function add(p, name) {
     await button(p, '我的题库')
     await button(p, '导入题库')
+    await p.locator('.importBar').getByRole('button', { name: '高级设置', exact: true }).click()
     await p.getByPlaceholder('选择或输入科目').fill(name)
+    await p.locator('.importSheet').getByRole('button', { name: '关闭面板', exact: true }).click()
     await p
         .locator('input[multiple]')
         .setInputFiles({
@@ -69,6 +71,7 @@ async function add(p, name) {
             buffer: Buffer.from('1. ' + name + ' $x^2$ = ?\nA. 1 B. 2\n答案：B'),
         })
     await button(p, '确认导入 1 题')
+    await button(p, '查看题库')
     await button(p, '设置')
 }
 async function sync(p) {
