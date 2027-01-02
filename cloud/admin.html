@@ -15,7 +15,12 @@
             <h1>管理员登录</h1>
             <p>仅限 Tsuki587。请核对自己的服务地址，再输入 FC 中设置的管理口令。</p>
             <form id="login">
-                <label
+                <div id="destination" hidden>
+                    <small>当前服务</small>
+                    <b id="domain"></b>
+                    <button type="button" id="editHost">更改地址</button>
+                </div>
+                <label id="urlLabel"
                     >服务地址<input type="url" id="url" placeholder="https://你的函数域名" required
                 /></label>
                 <button type="button" id="check">检查部署</button>
@@ -25,7 +30,8 @@
             </form>
             <div id="auth" hidden>
                 <strong id="device"></strong>
-                <a href="https://github.com/login/device" target="_blank" rel="noopener"
+                <button type="button" id="copyDevice">复制设备码</button>
+                <a href="https://github.com/login/device" rel="noopener"
                     >打开 GitHub 输入设备码 ↗</a
                 >
                 <p>授权完成后回到本页，等待自动登录。</p>

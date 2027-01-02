@@ -80,7 +80,55 @@ async function proxy(url, body, auth) {
     })
     return { status: r.status, text: await r.text() }
 }
+// 用签名包内的管理页面测试 WebView 的 HTTPS 来源、系统另存为桥接和明码导出。
+async function testAdminApk(path) {
+    const files = unzipSync(await readFile(path))
+    assert.deepEqual(Object.keys(files).filter(key => key.startsWith('assets/')), ['assets/StudyFlow-Admin.html'])
+    const app = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    app.setDefaultTimeout(6000)
+    const origin = 'https://appassets.androidplatform.net'
+    const url = origin + '/admin.html'
+    await app.addInitScript(() => {
+        window.StudyAdmin = { exportExcel(name, content) { window.saved = { name, content } } }
+    })
+    await app.route('**/*', async route => {
+        const req = route.request()
+        if (req.url() === url) return route.fulfill({
+            contentType: 'text/html; charset=utf-8', body: Buffer.from(files['assets/StudyFlow-Admin.html']),
+            headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https:; form-action 'none'" },
+        })
+        if (!req.url().startsWith('https://studyflow.test/')) return route.abort()
+        const reply = await proxy(req.url(),req.postData(),req.headers().authorization || '')
+        return route.fulfill({ status: reply.status, body: reply.text, headers: {'Access-Control-Allow-Origin':origin} })
+    })
+    await app.goto(url)
+    await app.screenshot({path:'preview/admin-apk-login.png'})
+    if (await app.locator('#editHost').isVisible()) await app.click('#editHost')
+    await app.fill('#url','https://studyflow.test')
+    await app.click('#check')
+    await app.getByText(/FC 已连接/).waitFor()
+    await app.fill('#password',env.ADMIN_SECRET)
+    await app.getByRole('button', {name:'使用 GitHub 验证身份 →'}).click()
+    await app.fill('#count','2')
+    await app.click('#form button')
+    await app.locator('#codes').waitFor()
+    const codes = await app.locator('#codes').inputValue()
+    await app.click('#download')
+    await app.waitForFunction(() => window.saved)
+    const saved = await app.evaluate(() => window.saved)
+    assert.match(saved.name,/\.xlsx$/)
+    const sheet = strFromU8(unzipSync(Buffer.from(saved.content,'base64'))['xl/worksheets/sheet1.xml'])
+    assert.equal(codes.split('\n').length,2)
+    for (const code of codes.split('\n')) assert(sheet.includes(code))
+    await app.click('#logout')
+    await app.locator('#login').waitFor()
+    assert.equal(await app.inputValue('#url'), 'https://studyflow.test')
+    await app.close()
+    console.log('PASS 管理 APK 自带界面、模拟登录、制卡、Excel 桥接、退出及地址记忆')
+}
+
 try {
+    if (process.argv[2]) await testAdminApk(process.argv[2])
     await page.route('https://studyflow.test/**', async (route) => {
         const r = route.request()
         if (r.method() === 'GET')

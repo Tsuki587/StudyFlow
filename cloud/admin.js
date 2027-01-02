@@ -12,9 +12,23 @@ let host,
     batch,
     target,
     timer
-const online = location.protocol === 'https:'
-el('url').value = online ? location.origin : localStorage.getItem('studyflow.adminHost') || ''
+// 本地 APK 用 HTTPS 虚拟域加载页面，只有服务器直接托管的页面才锁定当前域名。
+const android = window.StudyAdmin
+const online = !android && location.protocol === 'https:'
+el('url').value = online ? location.origin : localStorage.getItem('studyflow.adminHost') || document.querySelector('meta[name=admin-host]')?.content || ''
 el('url').readOnly = online
+
+// 窄屏上完整显示目标域名，避免输入框截断地址末尾。
+if (android && el('url').value) {
+    el('domain').textContent = el('url').value
+    el('urlLabel').hidden = true
+    el('destination').hidden = false
+    el('editHost').onclick = () => {
+        el('destination').hidden = true
+        el('urlLabel').hidden = false
+        el('url').focus()
+    }
+}
 
 function notice(text) {
     const out = document.querySelector('output')
@@ -109,6 +123,11 @@ el('check').onclick = run(async () => {
     }
 })
 
+el('copyDevice').onclick = run(async () => {
+    await navigator.clipboard.writeText(el('device').textContent)
+    notice('已复制设备码')
+})
+
 el('login').onsubmit = run(async () => {
     const url = address()
     host = url.origin
@@ -117,6 +136,7 @@ el('login').onsubmit = run(async () => {
     const code = await post('auth/start', { admin: true, password })
     el('device').textContent = code.code
     el('auth').hidden = false
+    el('auth').scrollIntoView({ block: 'nearest' })
     let result = code
     try {
         while (!result.token) {
@@ -368,9 +388,17 @@ el('download').onclick = () => {
         ['批号', '兑换码', '套餐', '兑换截止（本机时间）'],
         ...batch.codes.map((code) => [batch.batch, code, batch.plan.label, date(batch.deadline)]),
     ])
+    // WebView 无法经系统下载器读取 blob URL，改用系统的「另存为」面板。
+    const filename = 'StudyFlow-' + batch.batch + '.xlsx'
+    if (android) {
+        const reader = new FileReader()
+        reader.onload = () => android.exportExcel(filename, reader.result.split(',')[1])
+        reader.readAsDataURL(new Blob([file]))
+        return
+    }
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([file]))
-    link.download = 'StudyFlow-' + batch.batch + '.xlsx'
+    link.download = filename
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }

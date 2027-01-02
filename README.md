@@ -170,3 +170,7 @@ Windows 构建使用 JDK 21、Android 平台 35 与 Build Tools 35.0.0。将官�
 运行 `node apk-test.mjs` 验证安装包内的网页资源和模拟原生接口。当前已用自制例题做桌面浏览器验证，实际设备 WebView、文件选择器、系统打印、手写延迟和真实云端服务仍需真机验证。
 
 实现依据包括 Android 35 的 android.jar 及包内接口定义、tesseract.js 的 src/worker-script/index.js 和 src/createWorker.js、idb-keyval 的 dist/index.d.ts、cfb 的 types/index.d.ts、KaTeX 的 types/katex.d.ts。旧 DOC 正文 piece table 字段依据可在 word-extractor 1.0.4 的 lib/word-ole-extractor.js 第 315–322、446–485 行查阅。
+
+### Android 管理端
+
+在已配置 Android 构建工具的项目根目录运行 `powershell -ExecutionPolicy Bypass -File android/build.ps1 -Admin`，生成独立的 `dist/StudyFlow-Admin.apk`。可选参数 `-AdminHost` 只填写公开的 HTTPS 服务根地址。登录时输入管理口令，复制设备码，在系统浏览器用管理员 GitHub 账号完成授权后返回管理端。下载 Excel 时由系统选择保存位置，明码请在退出前保存。测试命令为 `node cloud/ui-test.mjs dist/StudyFlow-Admin.apk`。
