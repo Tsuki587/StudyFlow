@@ -1,3 +1,5 @@
+import { readingOrder } from './layout.js'
+import { pdfMath } from './math-detect.js'
 import { splitOptions } from './question-parser.js'
 
 // 一类讲义把题号和分值独立排成标题，正文下直接接推导，答案只用细框或末尾的「选 X」标出。
@@ -81,6 +83,24 @@ function shortAnswer(parts, box, width, height) {
     return '$\\frac{' + value(upper) + '}{' + value(lower) + '}$'
 }
 
+// 积分路径下标里的小分式比普通上下标还小，先按重叠的横坐标合并上下两层。
+function pathFraction(parts) {
+    const integral = parts.find(p => /^[∫∮]$/.test(p.text))
+    if (!integral) return parts
+    const small = parts.filter(p => p.bottom - p.y < (integral.bottom - integral.y) * 0.6 &&
+        p.base > integral.base && /^\d+$/.test(p.text))
+    const skip = new Set()
+    const merged = new Map()
+    for (const top of small) {
+        const bottom = small.find(p => p.base > top.base && p.base - top.base < 2 * (top.bottom-top.y) &&
+            p.x < top.end && top.x < p.end)
+        if (!bottom) continue
+        skip.add(bottom)
+        merged.set(top, { ...top, text: '\\frac{' + top.text + '}{' + bottom.text + '}' })
+    }
+    return parts.filter(p => !skip.has(p)).map(p => merged.get(p) || p)
+}
+
 export function workedPage(lines, parts, ctx) {
     if (!lines.some((row) => /逐题解析|逐题详解|逐题解答/.test(row.text))) return
     const starts = lines.flatMap((row, i) => {
@@ -126,7 +146,9 @@ export function workedPage(lines, parts, ctx) {
             fallback()
             continue
         }
-        const stem = join(body.slice(0, cut))
+        // 分区后只对题干重组上下标和分式，避免解析中的数学行混入题目。
+        const glyphs = left.filter(p => p.base < body[cut].y)
+        const stem = join(readingOrder(pathFraction(glyphs), 1, true))
         const parsed = type < 2 ? splitOptions(stem) : { text: stem, opts: [] }
         if (type < 2 && parsed.opts.length < 2) {
             fallback()
@@ -166,7 +188,8 @@ export function workedPage(lines, parts, ctx) {
                   : ''
         const worked = {
             type,
-            ...parsed,
+            text: pdfMath(parsed.text.replace(/¯\s*([a-z])/gi, '\\bar{$1}').replace(/\barg z/g, '\\arg z').replace(/=\s*。$/, '= \\underline{\\hspace{2em}}。')),
+            opts: parsed.opts.map(pdfMath),
             answer,
             answerImages,
             why: type < 2 ? why.replace(selected, '').trim() : why,

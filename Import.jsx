@@ -110,7 +110,7 @@ export function Editor({ q, edit, remove, pages = [], showSource = false }) {
                     </button>
                 )}
             </div>
-            {(math || (q.type < 2 && q.opts.length > 0)) && !(q.paper && q.solutionImage) && <FormulaPreview q={q} />}
+            {(math || (q.type < 2 && q.opts.length > 0)) && <FormulaPreview q={q} />}
             {showSource ? (
                 <details>
                     <summary>编辑题干与公式源码</summary>
@@ -237,11 +237,11 @@ function Compare({ check, q, pages, patch, remove, split, merge, rerun, ai, busy
                             >
                                 重新拆题
                             </button>
-                            <button className="soft" disabled={busy || !raw.trim()} onClick={() => ai(raw)}>
+                            {!formulaOnly(q) && !q.latex && <button className="soft" disabled={busy || !raw.trim()} onClick={() => ai(raw)}>
                                 AI 重识别
-                            </button>
+                            </button>}
                         </div>
-                        <small>AI 重识别会将本题文字和参考答案发送至你配置的接口。</small>
+                        <small>{formulaOnly(q) || q.latex ? '使用「本题转 LaTeX」识别题图，保留原答案和解析。' : 'AI 重识别会将本题文字和参考答案发送至你配置的接口。'}</small>
                     </>
                 )}
                 {q.paper && <p>确认题图不含答案。展开原页，拖动手写笔重新框选，可替换当前题图。</p>}
@@ -277,6 +277,7 @@ function Compare({ check, q, pages, patch, remove, split, merge, rerun, ai, busy
 
 export function Importer({ db, save, open, path }) {
     const reader = useModel('recognize')
+    const vision = useModel('formula', reader.id)
     const writer = useModel('generate')
     const [name, setName] = useState(db.subjects[0]?.name || '')
     const [text, setText] = useState('')
@@ -345,7 +346,9 @@ export function Importer({ db, save, open, path }) {
         setList([...list, ...bank])
         remember(null)
         focus(list.length)
-        setMsg(mode === 1 || mode === 2 ? '已生成本机预览。核对发送范围后，点击下方 AI 识别。' : '')
+        setMsg(bank.some(formulaOnly)
+            ? '已生成本机预览。公式题可用「本题转 LaTeX」或批量转换，文字识别会跳过这些题。'
+            : mode === 1 || mode === 2 ? '已生成本机预览。核对发送范围后，点击下方 AI 识别。' : '')
     }
     async function read(files, isKey) {
         const bank = []
@@ -449,7 +452,7 @@ export function Importer({ db, save, open, path }) {
         setMsg('新增匹配 ' + count + ' 题。重号和缺少依据的题目需要核对。')
     }
     async function recognizeSelected() {
-        const indices = visible.filter((i) => list[i].source?.raw && (mode === 2 || levels[i] !== 1))
+        const indices = textIndices
         const output = [...list]
         for (let i = 0; i < indices.length; i += 10) {
             const batch = indices.slice(i, i + 10)
@@ -474,7 +477,7 @@ export function Importer({ db, save, open, path }) {
             const images = q.images?.length
                 ? q.images
                 : await Promise.all((q.source?.regions || []).map((part) => cropSource(part.page, part)))
-            const result = await recognizeFormula(reader.id, images, q)
+            const result = await recognizeFormula(vision.id, images, q)
             output[n] = {
                 ...q,
                 ...result,
@@ -573,7 +576,8 @@ export function Importer({ db, save, open, path }) {
         e.target.value = ''
         if (files.length) task(() => read(files, isKey))
     }
-    const aiCount = visible.filter((i) => list[i].source?.raw && (mode === 2 || levels[i] !== 1)).length
+    const textIndices = visible.filter((i) => list[i].source?.raw && !formulaOnly(list[i]) && !list[i].latex && (mode === 2 || levels[i] !== 1))
+    const aiCount = textIndices.length
     const formulas = visible.filter((i) => formulaOnly(list[i]))
     const formulaCount = formulas.length
     return (
@@ -695,6 +699,7 @@ export function Importer({ db, save, open, path }) {
             {!!list.length && (
                 <fieldset disabled={busy}>
                     {reader.id && reader.picker}
+                    {(formulaCount > 0 || current?.latex) && vision.id && vision.picker}
                     {issue >= 0 && <div className="line wrap importHint">
                         <strong>导入检查</strong>
                         <span className="grow">第 {issue+1} 题 · {checksByRow[issue][1]}</span>
@@ -760,7 +765,7 @@ export function Importer({ db, save, open, path }) {
                             按题干去重
                         </button>
                         {previous && <button onClick={undo}>撤销上次批改</button>}
-                        {(mode === 1 || mode === 2) && (
+                        {(mode === 1 || mode === 2) && aiCount > 0 && (
                             <button
                                 className="soft"
                                 disabled={!aiCount}
@@ -769,10 +774,10 @@ export function Importer({ db, save, open, path }) {
                                 AI 识别 {aiCount} 题
                             </button>
                         )}
-                        {formulas.includes(at) && (
+                        {(formulas.includes(at) || (current?.latex && current.source?.regions?.length > 0)) && (
                             <button
                                 className="soft"
-                                disabled={!reader.id}
+                                disabled={!vision.id}
                                 onClick={() => task(() => convertFormulas([at]))}
                             >
                                 本题转 LaTeX
@@ -781,22 +786,22 @@ export function Importer({ db, save, open, path }) {
                         {formulaCount > 0 && (
                             <button
                                 className="soft"
-                                disabled={busy || !reader.id}
+                                disabled={busy || !vision.id}
                                 onClick={() => task(() => convertFormulas(formulas))}
                             >
                                 公式转 LaTeX {formulaCount} 题
                             </button>
                         )}
                     </div>
-                    {(mode === 1 || mode === 2) && (
+                    {(mode === 1 || mode === 2) && aiCount > 0 && (
                         <small>
                             点击后把上方数量的原题文字和已匹配答案发往所选模型，每批最多 10
                             题。识别不补写答案。
                         </small>
                     )}
-                    {formulaCount > 0 && (
+                    {(formulaCount > 0 || current?.latex) && (
                         <small>
-                            转 LaTeX
+                            {vision.id ? "公式题单独处理。转 LaTeX" : "请先连接云端 AI 或在设置中添加视觉模型。转 LaTeX"}
                             会把题图逐题发给所选服务及其视觉模型，保留已有答案。使用云端时每题成功扣 1 次。
                         </small>
                     )}

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StudyFlow 0.8.0 · 阿里云部署手册</title>
+<title>StudyFlow 0.8.1 · 阿里云部署手册</title>
 <style>
 body{font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif;color:#203354;background:#f3f6fb;margin:auto;max-width:900px;padding:18px;overflow-wrap:anywhere}
 section,header{background:white;padding:clamp(16px,4vw,36px);border-radius:20px;margin:18px 0;border:1px solid #e4ebf6}
@@ -21,7 +21,7 @@ details{padding:10px 0;border-top:1px solid #e1e8f4}summary{cursor:pointer;font-
 @media print{section{break-inside:avoid}body{background:white}}
 </style>
 <header>
-<small>STUDYFLOW　/　0.8.0</small>
+<small>STUDYFLOW　/　0.8.1</small>
 <h1>StudyFlow 云端 AI · 千问版</h1>
 <p>先上传函数，确认访问地址能用，再连接数据库、配置模型。全程使用阿里云控制台，无需 SSH 或在服务器安装软件。</p>
 <a href="#qwen">已有函数切换千问</a>　<a href="#fc">上传函数</a>　<a href="#pg">连接数据库</a>　<a href="#vars">填写配置</a>　<a href="#use">手机后台</a>　<a href="#check">验收与排错</a>
@@ -49,7 +49,7 @@ details{padding:10px 0;border-top:1px solid #e1e8f4}summary{cursor:pointer;font-
 <ul>
 <li><b>StudyFlow-FC.zip</b> 是唯一需要上传到函数计算的文件。保持原样，不要解压再套一层目录。</li>
 <li><b>StudyFlow-Admin.html</b> 在电脑上用 Edge 或 Chrome 直接打开。手机浏览器版也已打包到函数的 <code>/admin</code> 路径。</li>
-<li><b>StudyFlow-v0.8.0.apk</b> 在平板安装。覆盖前建议在旧版设置里导出完整备份。服务上线后再连接会员中心。</li>
+<li><b>StudyFlow-v0.8.1.apk</b> 在平板安装。覆盖前建议在旧版设置里导出完整备份。服务上线后再连接会员中心。</li>
 </ul>
 <aside>FC、数据库、域名、流量、备份和模型调用可能分别收费。先做第一步，核对控制台费用和预算后再决定是否创建 RDS。不要把环境变量、口令、验证码、密钥或整批兑换码发给别人。</aside>
 </section>

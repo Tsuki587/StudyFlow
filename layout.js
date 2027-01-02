@@ -14,13 +14,13 @@ function joinParts(parts) {
 
 // 题号和选项字母所在行是基线。分子、积分上限等可能比题号还高，
 // 只吸收同栏紧邻的数学碎行，不跨过中文正文、答案或其他题号。
-function pdfBands(rows) {
+function pdfBands(rows, stem) {
     const anchors = []
     for (const row of rows) {
         row.parts.sort((a, b) => a.x - b.x)
         const first = row.parts[0]
-        row.display = /^d[a-z][.。]?$/.test(joinParts(row.parts))
-        if (row.display || startsQuestion.test(first.text) || /^[A-H][.．、:：]/.test(first.text)) {
+        row.display = (stem && /^d[a-z]\s*=\s*。?$/.test(joinParts(row.parts))) || /^d[a-z][.。]?$/.test(joinParts(row.parts))
+        if ((stem && /^[\u4e00-\u9fff]/.test(first.text)) || row.display || startsQuestion.test(first.text) || /^[A-H][.．、:：]/.test(first.text)) {
             row.base = first.base
             row.height = first.bottom - first.y
             anchors.push(row)
@@ -126,7 +126,7 @@ function lineText(row) {
     return joinParts(line)
 }
 
-export function readingOrder(fragments, layout) {
+export function readingOrder(fragments, layout, stem) {
     const items = fragments.filter((v) => v.text.trim())
     // PDF 浮点坐标可能略小于正中线，使用同一条边界进行排序和裁剪。
     const split = 0.5 - 1e-5
@@ -155,7 +155,7 @@ export function readingOrder(fragments, layout) {
             row.parts.push(part)
             row.bottom = Math.max(row.bottom, part.bottom)
         }
-        const lines = column[0]?.base != null ? pdfBands(rows) : rows
+        const lines = column[0]?.base != null ? pdfBands(rows, stem) : rows
         return lines.map((row, i) => ({
             text: lineText(row),
             blank: row.blank,

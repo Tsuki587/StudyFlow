@@ -8,19 +8,22 @@ import './models.css'
 const tasks = {
     main: '默认模型',
     recognize: '题库识别',
+    formula: '题图识别',
     generate: '出题与补全',
     chat: '助手与讲解',
     backup: '限流备用',
 }
 
 // 助手和导入窗口各自持有临时选择，关闭后仍按设置中的分工调用。
-export function useModel(task) {
+export function useModel(task, follow) {
     const [ai] = useState(() => {
         const config = loadAI()
         if (connected()) config.profiles.push({ id: hosted, name: 'StudyFlow 云端 AI' })
         return config
     })
-    const [id, choose] = useState(() => assigned(ai, task))
+    // 未指定图像模型时，沿用旧版「题库识别」的临时选择。
+    const [selection, choose] = useState(() => task === 'formula' ? ai.routes.formula : assigned(ai, task))
+    const id = selection || follow
     const picker = ai.profiles.length ? (
         <label className="line aiPick">
             {tasks[task]}
@@ -75,7 +78,7 @@ function Assignments({ profiles, routes, update }) {
                             title={title}
                             profiles={profiles}
                             id={routes[task] || (task === 'main' ? profiles[0].id : '')}
-                            empty={task === 'backup' ? '不切换' : task === 'main' ? '' : '跟随默认模型'}
+                            empty={task === 'backup' ? '不切换' : task === 'main' ? '' : task === 'formula' ? '跟随题库识别' : '跟随默认模型'}
                             change={(id) => update({ ...routes, [task]: id })}
                         />
                     </label>
@@ -147,6 +150,13 @@ function Usage({ profile, edit }) {
 
 // 选择预设会同时更换地址和模型。手动修改地址时也要重新输入密钥。
 function Editor({ p, edit }) {
+    const bailian = p.provider === '阿里云百炼'
+    const workspace = p.endpoint.match(/^https:\/\/([a-z0-9-]+)\.cn-beijing\.maas\.aliyuncs\.com\//i)?.[1] || ''
+    function setWorkspace(value) {
+        const id = value.trim()
+        const endpoint = providers.阿里云百炼[0].replace('{WorkspaceId}', id || '{WorkspaceId}')
+        edit({ endpoint, token: '' })
+    }
     function preset(provider) {
         const [endpoint, model] = providers[provider]
         edit({ provider, endpoint, model, token: '', inputPrice: '', outputPrice: '' })
@@ -170,6 +180,24 @@ function Editor({ p, edit }) {
                         onChange={(e) => edit({ name: e.target.value })}
                     />
                 </label>
+                {bailian && <>
+                    <label>
+                        北京业务空间 ID
+                        <input value={workspace} spellCheck={false} placeholder="ws-…"
+                            onChange={e => setWorkspace(e.target.value.replace(/[^a-z0-9-]/gi, ''))} />
+                    </label>
+                    <label>
+                        千问快捷选择
+                        <select aria-label="千问快捷选择" value={['qwen3.7-flash','qwen3.5-flash','qwen-vl-ocr'].includes(p.model) ? p.model : ''}
+                            onChange={e => edit({model:e.target.value, inputPrice:'', outputPrice:''})}>
+                            <option value="qwen3.7-flash">Qwen3.7 Flash · 答疑与出题</option>
+                            <option value="qwen3.5-flash">Qwen3.5 Flash · 图文备用</option>
+                            <option value="qwen-vl-ocr">Qwen VL OCR · 单张题图</option>
+                            <option value="">手动填写模型名称</option>
+                        </select>
+                    </label>
+                    <p className="aiWide">百炼控制台 → 北京 → 管理业务空间，复制 ID 后自动生成地址。更换空间需重新填密钥。</p>
+                </>}
                 <label className="aiWide">
                     完整接口地址
                     <input
@@ -179,8 +207,8 @@ function Editor({ p, edit }) {
                         onChange={(e) => edit({ endpoint: e.target.value.trim(), token: '' })}
                     />
                 </label>
-                {p.provider === '阿里云百炼' && (
-                    <p className="aiWide">北京区请将地址中的 {'{WorkspaceId}'} 替换为你的工作空间 ID。</p>
+                {p.model === 'qwen-vl-ocr' && (
+                    <p className="aiWide">只用于单张题图。请在「按用途选择」将它分配给题图识别，文字任务和跨页题请用 Flash。</p>
                 )}
                 <label>
                     模型名称
@@ -287,7 +315,7 @@ export function Models() {
                         </div>
                         <Editor key={p.id} p={p} edit={edit} />
                         {p.provider === '智谱视觉' && (
-                            <p>填写智谱模型标准 API 密钥，在「按用途选择」把题库识别设为此模型。导入时点「本题转 LaTeX」发送单题截图。</p>
+                            <p>填写智谱模型标准 API 密钥，在「按用途选择」把题图识别设为此模型。导入时点「本题转 LaTeX」发送单题截图。</p>
                         )}
                     </>
                 ) : (

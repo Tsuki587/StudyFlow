@@ -64,6 +64,11 @@ const snap = async (name) => {
     await page.screenshot({ path: 'preview/' + name + '.png' })
 }
 async function proxy(url, body, auth) {
+    if (url.endsWith('/health')) {
+        assert.equal(auth, '')
+        const response = await fetch(base + '/health')
+        return {status: response.status, text: await response.text()}
+    }
     const r = await fetch(base + new URL(url).pathname, {
         method: 'POST',
         headers: {
@@ -159,6 +164,8 @@ try {
     await click('个人中心')
     await click('查看权益')
     await page.getByLabel('会员服务地址').fill('https://studyflow.test')
+    await click('检查服务')
+    await show('服务在线，已配置 AI。连接后发送问题可验证模型。')
     await click('连接云端 AI')
     await show('云端 AI · 10 次可用')
     await page.getByLabel('兑换码', { exact: true }).fill(code)

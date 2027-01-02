@@ -39,7 +39,7 @@ export function formulaPrompt({ images, type, hint }) {
     ]
 }
 // 根据本地题型、已知选项数核对模型 JSON，仅返回允许更新的字段。
-export function formulaResult(output, { type: original, locked, options }) {
+export function formulaResult(output, { type: original, locked, options, mathRequired }) {
     let value
     try {
         value = JSON.parse(output.slice(output.indexOf('{'), output.lastIndexOf('}') + 1))
@@ -62,10 +62,28 @@ export function formulaResult(output, { type: original, locked, options }) {
     const opts = type === 2 ? ['正确', '错误'] : type > 2 ? [] : value.opts
     if (type < 2 && (opts.length < 2 || (options >= 2 && opts.length !== options)))
         throw Error('公式识图的选项数量与原题不符，已保留原题图。')
+    const text = normalizeFormula(value.text)
+    const choices = opts.map(normalizeFormula)
+    if (mathRequired && ![text, ...choices].some(v => /\$[^$]+\$/.test(v)))
+        throw Error('未返回 LaTeX，已保留原题图，请换用视觉模型重试。')
     return {
-        text: value.text.trim(),
+        text,
         type,
-        opts,
+        opts: choices,
         ai: true,
     }
+}
+
+// 兼容视觉模型输出的括号定界符及未加定界符的 TeX 片段，已标记的公式不二次包裹。
+export function normalizeFormula(value) {
+    const source = value.trim().replace(/\\\(([\s\S]*?)\\\)/g, (_, tex) => '$' + tex + '$')
+        .replace(/\\\[([\s\S]*?)\\\]/g, (_, tex) => '$$' + tex + '$$')
+    return source.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/).map((part, i) => {
+        if (i % 2) return part
+        return part.replace(/[^\u4e00-\u9fff，。？！：；、（）\n$]+/g, span => {
+            const tex = span.trim()
+            if (!/\\(?:[a-zA-Z]+)|[\^_]\{/.test(tex)) return span
+            return span.replace(tex, () => '$' + tex + '$')
+        })
+    }).join('')
 }

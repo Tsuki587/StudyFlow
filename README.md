@@ -1,4 +1,6 @@
-# StudyFlow 0.8.0
+# StudyFlow 0.8.1
+
+逐题解析 PDF 支持本机重组题干分式、积分限及上下标。导入预览保留「本题转 LaTeX」和批量转换。文字 AI 识别跳过单独转换的题图，核对后再导入。
 
 - 导入预览提示重号、跳号、疑似重复题及选项数量异常，可定位回原题。结构检查不能代替核对答案。
 - 顶栏放大镜或 Ctrl+K 搜索当前空间，支持按题目、收藏、笔记筛选。多个关键词用空格分隔。
@@ -15,6 +17,12 @@ Word 教师卷导入支持题尾方括号答案、填空附答和分步计算解
 带文字层的「逐题解析」类 PDF 建议直接导入并保留题图，关闭强制 OCR。对于带题型分值标题、不同字号的解答和框选结果的版式，导入预览会显示题干、原卷答案和独立解析图。提交前请核对分界与选项。复杂结果保留原图，含公式的图片填空题在普通练习中支持自评。旧题库不会被自动重写。
 
 Word 的 `.doc`、`.docx` 按文件内容识别。旧版 Word 里的 Equation 3.0 / MathType 嵌入式公式会直接在本机解析成可排版公式，无需先另存为 PDF；公式对象本身没有公式数据时，会使用原卷里的 WMF/EMF 预览图或标记待核对。旧版 `.doc` 的段落分段取决于原文件，提交前仍需核对题干、选项和公式结果。
+
+## 千问云端 AI
+
+- 「个人中心 → 会员中心 → 查看权益」填写运营方提供的 StudyFlow HTTPS 根地址。点「检查服务」可查看连接和配置状态，再授权并发送问题。检查服务不会验证模型密钥。
+- 运营方上传同版 `StudyFlow-FC.zip` 并设置 `AI_PRESET=qwen`、`QWEN_WORKSPACE` 和 `QWEN_KEY`。详见 [已有函数切换千问](cloud/deploy.html#qwen)。更新 APK 不会改动线上服务。
+- 自配用户在「设置 → AI 讲解」选择阿里云百炼，填写北京业务空间 ID 与个人 API Key。Flash 适用于图文，Qwen-VL-OCR 仅用于单张题图，在「按用途选择 → 题图识别」中单独指定。未指定时跟随题库识别。
 
 ## 智谱云端 AI
 
@@ -127,7 +135,7 @@ A. 栈 B. 队列 C. 树
 
 在「设置 → AI 讲解」选择服务商并填写自己的密钥。第一个模型直接填写，更多配置点「添加模型」。可取别名区分不同服务和模型。选择「自定义」可填写兼容 Chat Completions 的 HTTPS 地址和模型 ID。只在密钥栏填写凭证，地址不要包含查询参数。更换地址或预设需要重新填写密钥。API 密钥会保存在本机当前账号下，重启后仍可使用。
 
-- 预设来自[硅基流动](https://docs.siliconflow.cn/docs/api/chat-completions-post)、[智谱](https://docs.bigmodel.cn/cn/guide/start/quick-start)、[DeepSeek](https://api-docs.deepseek.com/zh-cn/)和[阿里云百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)。百炼北京地域需将地址中的 {WorkspaceId} 换成自己的工作空间 ID。模型名可以修改。
+- 预设来自[硅基流动](https://docs.siliconflow.cn/docs/api/chat-completions-post)、[智谱](https://docs.bigmodel.cn/cn/guide/start/quick-start)、[DeepSeek](https://api-docs.deepseek.com/zh-cn/)和[阿里云百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)。填写百炼北京业务空间 ID 后自动生成地址。模型名可以修改。
 - 在「按用途选择」指定默认模型、题库识别、出题与补全、助手与讲解，点「保存服务设置」一起保存。导入和助手窗口可以临时切换，下一次打开恢复默认分工。发送时会将所选题目文字、资料或本轮对话交给对应接口，切换助手模型会一并发送前文。
 - 可选「限流备用」。主模型返回 429 时，只有在确认后才把当次请求改发到备用模型。批量处理时只切换当前一批。服务商可能收费。
 - 展开「用量与费用」填写输入、输出单价（元/百万 Token）。用量按配置累计，最近一次和累计估算都使用当前填写的单价。未返回用量的响应只计次数。换模型后想分开统计时请新建配置。删除配置并保存会同时删除其用量记录。

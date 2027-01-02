@@ -38,6 +38,7 @@ for (const name of [
     'ai.mjs',
     'models.mjs',
     'qwen.mjs',
+    'qwen-body.mjs',
     'formula.mjs',
     'tutor.mjs',
     'package.json',

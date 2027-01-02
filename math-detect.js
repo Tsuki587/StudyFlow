@@ -9,7 +9,7 @@ export function pdfMath(text) {
     return source.replace(/[^\u4e00-\u9fff，。？！：；、（）\n]+/g, (span) => {
         const expr = span.trim()
         if (
-            !/\\(?:d?frac|sqrt|begin)|[\^_]\{|[∫∮∑∏∞∂∈′α-ωΑ-Ω]|^[a-zA-Z]\s*=|\b[a-zA-Z]\([a-zA-Z, ]+\)|\b(?:sin|cos|Ln|Re|Im)\b/.test(
+            !/\\(?:d?frac|sqrt|begin|arg|bar)|[\^_]\{|[∫∮∑∏∞∂∈′α-ωΑ-Ω]|^[a-zA-Z]\s*=|\b[a-zA-Z]\([a-zA-Z0-9, −+-]+\)|\b(?:sin|cos|ln|Ln|Re|Im)\b/.test(
                 expr,
             )
         )
@@ -34,7 +34,10 @@ export function hasFigure(text) {
 
 // 只有 PDF/图片页产生的题目才需要这条路径，Word 的 OMML 已经直接转成 LaTeX。
 export function formulaOnly(q) {
-    if (q.latex || !q.source?.rows?.some((row) => row.page)) return false
+    if (q.latex) return false
+    // 逐题解析的原文行已由分区器消费，裁剪区域仍指向单独的题干。
+    if (q.solutionImage && q.source?.regions?.length) return true
+    if (!q.source?.rows?.some((row) => row.page)) return false
     const text = [q.source?.raw || '', q.text, ...(q.opts || []), q.why || ''].join('\n')
     return hasFormula(text) && !hasFigure(text)
 }

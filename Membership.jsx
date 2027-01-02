@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { waitForGithub } from './accounts'
+import { request } from './network'
 import { Cloud, Ticket, ChevronDown } from 'lucide-react'
 import { cloudPost, connected, defaultHost, rememberCloud } from './cloud-client'
 
@@ -115,7 +116,7 @@ export function Membership({ identity, db, DeviceCode }) {
         }
     }
 
-    async function connect(id) {
+    function serviceURL() {
         const url = new URL(host.trim())
         if (
             url.protocol !== 'https:' ||
@@ -126,8 +127,22 @@ export function Membership({ identity, db, DeviceCode }) {
             url.hash
         )
             throw Error('请输入完整 HTTPS 域名，不加路径。')
+        return url.origin
+    }
+
+    // 只在用户点击后探测公开健康页，不传 GitHub 令牌、题目或服务商密钥。
+    async function probe(id) {
+        const response = await request(serviceURL() + '/health', 'GET', '', '', '')
+        if (id !== attempt.current) return
+        if (response.status !== 200) throw Error('服务未响应，请核对 StudyFlow 服务地址和网络。')
+        const state = JSON.parse(response.text)
+        if (state.database !== 'ok' || !state.github) throw Error('服务可访问，请管理员检查数据库和 GitHub 配置。')
+        report(state.ai ? '服务在线，已配置 AI。连接后发送问题可验证模型。' : '服务在线，管理员尚未配置 AI。')
+    }
+
+    async function connect(id) {
+        const session = { host: serviceURL() }
         controller.current = new AbortController()
-        const session = { host: url.origin }
         const login = await cloudPost(session, 'auth/start')
         if (attempt.current !== id) return
         show(login.code)
@@ -227,7 +242,7 @@ export function Membership({ identity, db, DeviceCode }) {
                                 继续免费。仅在选择云端 AI 并发送时，所选内容和对话才会发往云端及其模型服务商。
                             </p>
                             <p>
-                                请只连接信任的服务，用 GitHub @{github.login}{' '}
+                                请填写 StudyFlow 管理员提供的 HTTPS 根地址，无需填写百炼密钥。用 GitHub @{github.login}{' '}
                                 重新授权。兑换码和题目会发往下方地址。
                             </p>
                             <div className="line wrap">
@@ -237,8 +252,11 @@ export function Membership({ identity, db, DeviceCode }) {
                                     placeholder="https://你的函数域名"
                                     value={host}
                                     disabled={busy || !!defaultHost}
-                                    onChange={(e) => setHost(e.target.value)}
+                                    onChange={(e) => { setHost(e.target.value); report('') }}
                                 />
+                                <button className="soft" disabled={busy || !host.trim()} onClick={() => run(probe)}>
+                                    检查服务
+                                </button>
                                 <button
                                     className="primary"
                                     disabled={busy || !host.trim()}

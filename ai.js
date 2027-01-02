@@ -1,3 +1,4 @@
+import { configure } from './cloud/qwen-body.mjs'
 import { modal } from './feedback.js'
 import { hosted, cloudAsk } from './cloud-client'
 import { config, request } from './network'
@@ -113,7 +114,7 @@ export function forgetUsage(p) {
 }
 
 // 每次请求只使用当前模型自己的凭证。自定义的无鉴权服务可以留空。
-async function complete(p, messages) {
+async function complete(p, messages, task) {
     if (!p?.endpoint || !p.model) throw Error('请先到「设置 → AI 讲解」配置模型。')
     if (!p.token && p.provider !== '自定义')
         throw Error('请先为 ' + labelOf(p) + ' 填写 API 密钥。')
@@ -126,6 +127,14 @@ async function complete(p, messages) {
             Array.isArray(message.content) && message.content.some((part) => part.type === 'image_url'),
     )
     if (image && /^glm-4\.6v/i.test(p.model)) body.thinking = { type: 'disabled' }
+    // 自配 OCR 只发用户选择的单张原题图片。跨页不静默切换到其他收费模型。
+    if (p.model === 'qwen-vl-ocr') {
+        if (task !== 'formula') throw Error('Qwen-VL-OCR 仅用于题图转公式，请为文字任务选择 Flash。')
+        if (messages.at(-1).content.length !== 2) throw Error('这道题包含多张图片，请在题图识别中切换到千问 Flash。')
+        configure(body, task)
+    } else if (/^qwen3\.(5|7)-flash$/i.test(p.model)) {
+        configure(body, task)
+    }
     return request(p.endpoint, 'POST', auth, JSON.stringify(body), '')
 }
 
@@ -135,7 +144,7 @@ export async function ask(id, messages, task = 'chat', count = 0) {
     const owner = storageKey()
     const { profiles, routes } = loadAI()
     let p = profiles.find((m) => m.id === id)
-    let reply = await complete(p, messages)
+    let reply = await complete(p, messages, task)
     const backup = profiles.find((m) => m.id === routes.backup && m.id !== id)
     if (owner !== storageKey()) throw Error('账号已切换。')
     if (reply.status === 429 && backup) {
@@ -148,7 +157,7 @@ export async function ask(id, messages, task = 'chat', count = 0) {
             '）？可能产生费用，仅限本次。'
         if (!await modal('切换备用模型', prompt, '切换', 'info')) throw Error('已取消切换，未发送到备用模型。')
         p = backup
-        reply = await complete(p, messages)
+        reply = await complete(p, messages, task)
     }
     if (reply.status !== 200) throw Error(labelOf(p) + ' 请求失败，状态码 ' + reply.status)
     const data = JSON.parse(reply.text)

@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict'
+import { formulaOnly } from './math-detect.js'
+import { normalizeFormula, formulaResult } from './cloud/formula.mjs'
 import { chromium } from 'playwright-core'
 import { build } from 'esbuild'
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 
 // 用合成 PDF 覆盖按页眉、题号标题分区的逐题解析导入。真实试卷仅在显式传入路径时检查。
+assert.equal(normalizeFormula('已知 \\frac{1}{2}，求解'), '已知 $\\frac{1}{2}$，求解')
+assert.equal(normalizeFormula('\\(x^2\\)'), '$x^2$')
+assert.throws(() => formulaResult('{"text":"1/2","type":3,"opts":[]}', {mathRequired:true}), /LaTeX/)
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
 try {
     const generator = await browser.newPage()
@@ -40,7 +45,7 @@ try {
                 return (await api.prepare(rows, '', '合成题', [], pages, false, true)).map(
                     ({ images, answerImages, solutionImage, source, ...q }) => ({
                         ...q,
-                        imageCount: images?.length || 0,
+                        source: {regions: source.regions?.map(()=>({}))}, imageCount: images?.length || 0,
                         answerImageCount: answerImages?.length || 0,
                         hasSolutionImage: !!solutionImage,
                     }),
@@ -157,6 +162,10 @@ try {
     if (real && existsSync(real)) {
         const actual = await parse(await readFile(real), '逐题解析.pdf')
         assert.equal(actual.length, 15)
+        assert.equal(actual.filter(q => formulaOnly({ ...q, solutionImage: q.hasSolutionImage })).length,15)
+        assert.ok(actual[1].text.includes('\\dfrac{z}{1 + z^{2}}'))
+        assert.ok(actual[2].text.includes('\\frac{1}{3}'))
+        assert.ok(actual[14].text.includes('\\begin{cases}'))
         assert.deepEqual(
             actual.map((q) => q.type),
             [3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 5, 5, 5, 5, 5],

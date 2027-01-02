@@ -1,7 +1,8 @@
 import { tutorPrompt, tutorResult } from './tutor.mjs'
 import { check, owner, limit } from './db.mjs'
 import { tasks } from './plans.mjs'
-import { configure, requestQwen, rates } from './qwen.mjs'
+import { configure } from './qwen-body.mjs'
+import { requestQwen, rates } from './qwen.mjs'
 import { selectModel } from './models.mjs'
 import { formulaPrompt, formulaResult, kinds } from './formula.mjs'
 

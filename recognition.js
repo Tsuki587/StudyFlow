@@ -1,3 +1,4 @@
+import { normalizeFormula } from './cloud/formula.mjs'
 import { ask } from './ai'
 import { types } from './model'
 import { review } from './question-parser'
@@ -22,6 +23,7 @@ export async function recognizeBatch(model, questions, split) {
                         ? '将这一段原文按试题拆分，所有结果的 id 都为 1。'
                         : '每条记录只返回一道题，必须保留各自的 id。') +
                     '依据原文恢复题干、选项、题型、答案和解析。严禁推算、补写或改写答案与解析，缺失时填空字符串。' +
+                    '题干、选项和解析中的公式必须用 $...$ 包裹的 LaTeX 表示，分式用 \\\\frac，JSON 反斜杠须转义。' +
                     '仅输出 JSON 数组，每条包含 id 数字、text 题干、type 题型数字、opts 无编号字符串数组、answer 字符串、why 解析字符串。' +
                     types.map((v, i) => i + '=' + v).join('，') +
                     '。选择题答案按原始选项顺序使用大写字母，判断题 A 正确 B 错误，主观题保留原文。',
@@ -80,7 +82,7 @@ export async function recognizeBatch(model, questions, split) {
                 answer = v.answer.trim()
         }
         const why = (!multiple && q.why) || (evidence.includes(v.why.trim()) ? v.why.trim() : '')
-        const result = { ...q, text: v.text.trim(), type: v.type, opts, answer, why, ai: true }
+        const result = { ...q, text: normalizeFormula(v.text), type: v.type, opts: opts.map(normalizeFormula), answer, why, ai: true }
         if (review(result)[0] === 2) throw Error('AI 返回的题目结构不完整，已保留原文。')
         return result
     })
