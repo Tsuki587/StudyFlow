@@ -110,7 +110,7 @@ export function Editor({ q, edit, remove, pages = [], showSource = false }) {
                     </button>
                 )}
             </div>
-            {math && !(q.paper && q.solutionImage) && <FormulaPreview q={q} />}
+            {(math || (q.type < 2 && q.opts.length > 0)) && !(q.paper && q.solutionImage) && <FormulaPreview q={q} />}
             {showSource ? (
                 <details>
                     <summary>编辑题干与公式源码</summary>
@@ -133,7 +133,9 @@ export function Editor({ q, edit, remove, pages = [], showSource = false }) {
                 <Crop pages={pages} attach={(src) => edit({ images: [...(q.images || []), src] })} />
             )}
             {q.ai && <b className="tag">AI 生成 · 请核对</b>}
-            <input
+            {q.type >= 4 && q.answer.includes('\n') ? (
+                <textarea aria-label="参考解答" value={q.answer} onChange={e => edit({ answer: e.target.value })} />
+            ) : <input
                 value={q.answer}
                 placeholder={q.answerImages?.length ? '已提取原卷答案图，可补充文字' : '参考答案，选择题填字母，留空则自评'}
                 onChange={(e) =>
@@ -146,7 +148,7 @@ export function Editor({ q, edit, remove, pages = [], showSource = false }) {
                                 : e.target.value,
                     })
                 }
-            />
+            />}
             {hasFormat(q.answer) && (
                 <div>
                     <MathText text={q.answer} />

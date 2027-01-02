@@ -38,7 +38,8 @@ export async function extract(file, images, pages, scan, layout, report) {
     // 课程平台常把 .docx 直接改名为 .doc，按文件内容而不是扩展名选择 Word 解析器。
     if (/\.docx?$/i.test(file.name)) {
         const zip = bytes[0] === 0x50 && bytes[1] === 0x4b
-        return fromText(zip ? await docx(bytes, images) : binaryWord(bytes, images))
+        if (zip) return fromText(await docx(bytes, images))
+        return fromText(binaryWord(bytes, images)).map(row => ({ ...row, legacy: true }))
     }
     if (!isImage && !/\.pdf$/i.test(file.name)) return fromText(strFromU8(bytes))
 
@@ -123,8 +124,14 @@ export async function prepare(rows, key, chapter, images, pages, paper, keepImag
                 return ''
             })
         }
-        q.text = figure(q.text)
-        q.opts = q.opts.map(figure)
+        q.text = figure(q.text).trim()
+        q.opts = q.opts.map(opt => figure(opt).trim())
+        q.answer = q.answer.replace(/【图(\d+)】/g, (token, i) => {
+            if (!images[i]) return token
+            q.answerImages ??= []
+            q.answerImages.push(images[i])
+            return '（见答案附图）'
+        })
         const parts = boxes.get(q)
         q.source.regions = parts
         // 原卷模式保留可搜索的文字和真实选项，练习时用题图展示版面。

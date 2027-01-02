@@ -36,6 +36,8 @@ function normalize(text) {
         .replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248))
         .replace(/[（]/g, '(')
         .replace(/[）]/g, ')')
+        .replace(/［/g, '[')
+        .replace(/］/g, ']')
         .replace(/．/g, '.')
         .replace(/[\u200b\ufeff\uf0a7\uf0b7]/g, '')
         .replace(/^[•▪◦●○■□➢➤]\s*/, '')
@@ -181,10 +183,48 @@ function compact(value) {
     return value.toUpperCase().replace(/[\s,，、;；。()【】\[\]和及]/g, '')
 }
 
+// 先取出选项上方的方括号答案，避免 [A] 自己成为 A 选项。
+const choiceKey = /[【\[]\s*([A-H](?:[、,， ]*[A-H])*)\s*[】\]]\s*[。. ]*$/i
+const firstOption = /^(?:\(A\)|\[A\]|【A】|A[.、:：)])/i
+const picture = /^【图\d+】$/
+
+// 有的教师卷没写“解”，但题干已经列完小问，解答从 (1) 重新编号并带评分点。
+function examFields(block) {
+    const { lines, hint } = block
+    let value = lines.join('\n')
+    if (hint === 5 || hint === 4) {
+        const explicit = lines.findIndex((line, i) => i > 0 && /^解\s*[:：]/.test(line))
+        const restart = lines.findIndex((line, i) => i > 0 && /^\(1\)/.test(line))
+        let cut = explicit
+        if (cut < 0 && restart > 0 && /\(1\)/.test(lines[0]) &&
+            lines.slice(restart).some(line => /\d+\s*分\)?$/.test(line))) cut = restart
+        if (cut > 0) value = lines.slice(0, cut).join('\n') + '\n答案：' +
+            lines.slice(cut).join('\n').replace(/^解\s*[:：]\s*/, '')
+    }
+    const result = fields(value)
+    if (hint === 3) {
+        const key = result.question.match(/【(?!图\d+】|公式】)([^【】]+)】[。. ]*$/)
+        if (key && /_{2,}|[。.]\s*$/.test(result.question.slice(0, key.index))) {
+            result.answer ||= key[1].trim()
+            result.question = result.question.slice(0, key.index).trim()
+        }
+    } else if (hint == null || hint < 2) {
+        const parts = result.question.replace(/([】\]])[ \t]*(?=\(A\)|A[.、:：)]|\[A\]|【A】)/gi, '$1\n').split('\n')
+        const index = parts.findIndex((line, i) => choiceKey.test(line) && firstOption.test(parts[i + 1]))
+        if (index >= 0 && splitOptions(parts.slice(index + 1).join('\n')).opts.length >= 2) {
+            const key = choiceKey.exec(parts[index])
+            result.answer ||= key[1]
+            parts[index] = parts[index].slice(0, key.index).trimEnd() + '（　）'
+            result.question = parts.join('\n')
+        }
+    }
+    return result
+}
+
 function asQuestion(block, reference, chapter) {
     const { rows, num, hint } = block
     const raw = rows.map((r) => r.original || r.text).join('\n')
-    const body = fields(block.lines.join('\n'))
+    const body = examFields(block)
     const key = fields(reference || '')
     let answer = body.answer || key.answer || key.question
     let why = body.why || key.why
@@ -244,7 +284,7 @@ function blocksOf(rows) {
         block = null,
         generic = false
     const numbered = rows.some((r) => number.test(r.text) && heading(r.text) === null)
-    for (const row of rows) {
+    for (const [i, row] of rows.entries()) {
         const section = heading(row.text)
         if (section !== null) {
             hint = section
@@ -253,8 +293,14 @@ function blocksOf(rows) {
             continue
         }
         let line = row.text
+        // 旧 Word 的自动题号可能不在文本流中。前题已有选项且新题带独立答案和 A 项才补号。
+        if (block && (hint === 0 || hint === 1) && !number.test(line) &&
+            choiceKey.test(line) && firstOption.test(rows[i + 1]?.text) && block.lines.some(v => firstOption.test(v))) {
+            line = (block.num + 1) + '. ' + line
+        }
         const match = line.match(number)
-        const subitem = match?.[2] && block && !block.parenthesized && block.hint >= 4
+        const subitem = match?.[2] && block && !block.parenthesized &&
+            (block.hint >= 4 || (block.hint === 3 && /[：:]$/.test(block.lines[0])))
         if (match && !subitem) line = line.slice(match[0].length)
         const tag = line.match(inlineType)
         if (tag) line = line.slice(tag[0].length)
@@ -271,6 +317,14 @@ function blocksOf(rows) {
                         !solution.test(line) &&
                         /[?？]$/.test(line))))
         ) {
+            // 旧版 Word 浮动题图常锚定在题号之前，不能算作上一题最后一个选项。
+            const prefix = []
+            if (block && row.legacy && /图/.test(line)) {
+                while (picture.test(block.lines.at(-1))) {
+                    prefix.unshift(block.rows.pop())
+                    block.lines.pop()
+                }
+            }
             block = {
                 generic,
                 parenthesized: !!match?.[2],
@@ -279,13 +333,20 @@ function blocksOf(rows) {
                         ? Number(explicit[1] || explicit[2] || explicit[3])
                         : blocks.length + 1,
                 hint: tag ? typeIndex.get(tag[1] || tag[2]) : hint,
-                lines: [],
-                rows: [],
+                lines: prefix.map(r => r.text),
+                rows: prefix,
             }
             blocks.push(block)
         }
         if (!block) continue
         block.rows.push(row)
+        // 填空卷中的连续空格在普通文本归一化后会消失，保留作答位置。
+        if (block.hint === 3) {
+            const blanks = row.original
+                .replace(/_[ \u3000]{3,}_+/g, '________')
+                .replace(/(?<=\S)[ \u3000]{4,}(?=[，。；、.级条(（])/g, '________')
+            if (blanks !== row.original) line = normalize(blanks).slice(row.text.length - line.length)
+        }
         block.lines.push(line)
     }
     return blocks

@@ -256,3 +256,24 @@ assert.match(enumerated[0].text, /a、b/)
 assert.deepEqual(enumerated[0].opts, ['0', '1', '2', '3'])
 
 console.log('题型分区、答案表、重复题号、跨行小题、混排、单栏防误判、公式答案与双栏裁剪测试通过')
+
+// 含答案的教师卷：缺失自动编号、前置题图、连续小问和无“解”字的分步评分。
+const teacher = parseQuestions([
+    '一、单项选择题', '7. 题干［ D ］', '(A) 甲 (B) 乙 (C) 丙 (D) 丁',
+    '【图0】', '如图所示 [ A ]', '（A）一 (B) 二', '(C) 三 (D) 四',
+    '9. 请选择 [ B ] A.红 B.橙 C.黄 D.绿',
+    '二、填空题', '10. 读图：', '(1) 甲为     ，', '(2) 乙为________。', '【12；34】',
+    '三、计算题', '11. 求：(1)长度；(2)面积。', '(1) 先求长度', '长为4 2分', '(2) 面积为8 2分',
+    '12. 已知条件，求：', '(1)甲', '(2)乙', '解：(1)推导', '(2)结论',
+].map(text => ({text,legacy:true})))
+assert.deepEqual(teacher.map(q=>q.source.num), [7,8,9,10,11,12])
+assert.deepEqual(teacher.slice(0,3).map(q=>q.answer), ['D','A','B'])
+assert.deepEqual(teacher.slice(0,3).map(q=>q.opts.length), [4,4,4])
+assert.equal(teacher[0].opts[3],'丁')
+assert.match(teacher[1].text,/【图0】/)
+assert.equal(teacher[3].answer,'12；34')
+assert.match(teacher[3].text,/\(1\).*_{4,}[\s\S]*\(2\)/)
+assert.doesNotMatch(teacher.map(q=>q.text).join(''),/\[ [ADB] \]|12；34|先求长度|推导/)
+assert.match(teacher[4].answer,/面积为8/)
+assert.match(teacher[5].text,/\(2\)乙/)
+assert.match(teacher[5].answer,/推导/)

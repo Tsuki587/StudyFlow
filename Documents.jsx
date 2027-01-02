@@ -226,6 +226,7 @@ export function binaryWord(bytes, images) {
         data ? Uint8Array.from(data.content) : null,
         images,
     )
+        .replace(/\uf070/g, 'π')
         .replace(/[\r\u0007\u000b]/g, '\n')
         .replace(/[\0-\x08]/g, '')
 }
@@ -568,6 +569,11 @@ export async function docx(bytes, images) {
             }
         }
         node.replaceWith(index === undefined ? '【公式】' : '【图' + index + '】')
+    }
+    // VML 独立配图使用 r:id。公式预览已由上面的 OLE 处理，不能重复插入。
+    for (const node of [...doc.getElementsByTagNameNS('*', 'imagedata')]) {
+        const i = media.get(node.getAttribute('r:id'))
+        if (i !== undefined && !node.closest('Fallback')) node.replaceWith('【图' + i + '】')
     }
     for (const node of [...doc.getElementsByTagNameNS('*', 'blip')]) {
         const i = media.get(node.getAttribute('r:embed'))
