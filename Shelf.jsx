@@ -297,8 +297,8 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
                         ))}
                 </nav>
                 {grid && cards.length > 0 && <small className="dragTip">长按拖动 · 调序或移入文件夹</small>}
-                <button className="soft" onClick={() => open('trash')}><Trash2 />回收站</button>
-                <button className="soft" onClick={add}>
+                <button className="soft" title="回收站" onClick={() => open('trash')}><Trash2 />回收站</button>
+                <button className="soft" title="新建文件夹" onClick={add}>
                     <FolderPlus />
                     新建文件夹
                 </button>

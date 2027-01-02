@@ -1,0 +1,128 @@
+/* 窄屏让主内容独立滚动，底部导航始终留在拇指可达区域。 */
+@media (max-width: 700px) {
+    .app { flex-direction: column; --gap: 14px; --radius: 19px; }
+    .app main { padding: 0 16px 24px; min-height: 0; }
+    .app main > header { height: 62px; gap: 4px; }
+    .app main > header h2 { font-size: 20px; }
+    .app main > header :is([title="折叠侧栏"], [title="切换主题"], [title="深色模式"]) { display: none; }
+    .app main > header button { min-width: 40px; }
+    .app main > header .findButton { background: transparent; border: 0; }
+    .phoneNav {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        flex: none;
+        background: var(--surface);
+        border-top: 1px solid var(--line);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    }
+    .phoneNav > button {
+        flex-direction: column;
+        gap: 4px;
+        min-height: 54px;
+        color: var(--muted);
+        padding: 0;
+        font-size: 12px;
+        border-radius: 16px;
+    }
+    .phoneNav > button:is([aria-current], [aria-expanded=true]) {
+        background: var(--soft);
+        color: var(--blue);
+        font-weight: 700;
+    }
+    .phoneNav > button svg { width: 21px; height: 21px; }
+    .app main > .welcome {
+        flex-wrap: nowrap;
+        padding: 0;
+        gap: 4px;
+        border: none;
+        background: transparent;
+        margin-bottom: 8px;
+    }
+    .app main .welcome .grow { flex: 1; font-size: 13px; color: var(--muted); }
+    .app .welcome small, .app .welcome > svg { display: none; }
+    .app .welcome button { padding: 0 6px; background: transparent; color: var(--blue); box-shadow: none; }
+    .app main .hero { padding: 20px 18px; }
+    .app .hero .dailyQuote {
+        background: none;
+        padding: 0;
+        color: var(--muted);
+        margin: 6px 0 0;
+    }
+    .app .hero .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0;
+        padding-top: 15px;
+        border-top: 1px solid var(--line);
+        margin-top: 16px;
+    }
+    .app .hero .metrics > div { border: 0; padding: 0; text-align: center; font-size: 11px; }
+    .app .hero .metrics svg { display: none; }
+    .app .hero .metrics .line { font-size: 12px; justify-content: center; }
+    .app .hero .metrics strong { font-size: 21px; }
+    .app .resume .progress { grid-row: 2; }
+    .app .resume .primary { min-height: 46px; }
+    .app .dashboard .panel { padding: 17px; }
+    .app .dashboard .line { gap: 7px; }
+    .app .libraryActions { gap: 6px; }
+    .libraryActions > button { padding-inline: 10px; }
+    .libraryActions > button[aria-haspopup] { order: 1; font-size: 0; gap: 0; color: var(--muted); }
+    .libraryActions:has(.primary) > small { display: none; }
+    .app .shelfBar { gap: 4px; }
+    .app .shelfBar .dragTip { display: none; }
+    .app .shelfBar .soft { background: transparent; padding: 0; width: 40px; font-size: 0; gap: 0; }
+    .app .shelfBar .round { background: transparent; }
+    .app > .practice { flex: 1; min-height: 0; }
+    .app .practice header { height: 58px; padding: 0 6px; gap: 0; }
+    .app .practice header > b:not(.digits) { display: none; }
+    .app .practice header > button { padding: 0 7px; flex: none; min-width: 40px; gap: 5px; }
+    .app .practice header > .digits { font-size: 14px; margin: 0 auto; }
+    .app .practice header > .grow { display: none; }
+    .app .practice header > button svg { width: 19px; }
+}
+@media (max-width: 365px) {
+    .app main { padding-inline: 10px; }
+    .app .practice header > button { min-width: 34px; padding: 0 4px; }
+    .app .practice header > .digits { font-size: 12px; }
+}
+
+@media (max-width: 700px) {
+    /* 章节和题干各占足够的行宽，操作集中在题目下方。 */
+    .app .chapterPanel > .line {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+        gap: 4px 8px;
+    }
+    .chapterPanel > .line .badge { width: 36px; height: 36px; }
+    .chapterPanel > .line h3 { font-size: 16px; overflow-wrap: anywhere; }
+    .chapterPanel > .line .grow {
+        grid-area: 2 / 1 / 3 / -1;
+        color: var(--muted);
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+    .chapterPanel > .line button { padding-inline: 4px; gap: 0; }
+    .app .chapterPanel details > .row { gap: 6px; flex-wrap: wrap; }
+    .app .chapterPanel details > .row > .grow {
+        order: -1;
+        flex: 0 0 100%;
+        font-size: 16px;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+    }
+    .chapterPanel details > .row > small { margin-right: auto; }
+    .chapterPanel details > .row > button { padding-inline: 9px; }
+    .shelfGrid .tileOpen > strong {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        text-wrap: balance;
+        white-space: normal;
+        line-height: 1.4;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+    .app .ongoing > .row > .grow { flex-basis: 70%; }
+    .app .ongoing > .row > small { margin-right: auto; }
+    .app .libraryActions:not(:has(.soft, .rail)) > small { display: inline; order: -1; }
+}

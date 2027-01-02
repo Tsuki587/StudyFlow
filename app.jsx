@@ -39,6 +39,9 @@ import './style.css'
 import './extra.css'
 import './profile.css'
 import './format.css'
+import './phone.css'
+import { PhoneMenu, usePhone } from './Phone'
+import { CircleHelp, UserRound } from 'lucide-react'
 import { loadProfile, saveProfile, session, spaceName, setSessionListener, refreshSession } from './accounts'
 import { Avatar, Profile, Login, BindGithub, Editor } from './Profile'
 import { Appearance, ThemePicker, Backdrop, useAppearance } from './Appearance'
@@ -93,6 +96,34 @@ function persist(key, value) {
         toast('本地保存失败，请在设置中导出备份，避免记录丢失。')
     }
 }
+function PhoneNav({ page, go, open, pref, setPref }) {
+    const links = ['首页', '题库', '复习', '错题']
+    return (
+        <nav className="phoneNav" aria-label="主导航">
+            {links.map((label, i) => {
+                const Icon = icons[i]
+                return (
+                    <button key={label} aria-label={titles[i]} aria-current={page === i ? 'page' : undefined}
+                        onClick={() => go(i)}>
+                        <Icon />{label}
+                    </button>
+                )
+            })}
+            <PhoneMenu title="更多" active={page >= links.length}>
+                <button onClick={() => go(7)}><UserRound />个人中心</button>
+                <button onClick={() => go(4)}><Star />我的收藏</button>
+                <button onClick={() => go(5)}><ChartColumn />学习统计</button>
+                <button onClick={() => open('theme')}><Palette />切换主题</button>
+                <button onClick={() => setPref({ ...pref, night: 0, dark: !pref.dark })}>
+                    {pref.dark ? <Sun /> : <Moon />}{pref.dark ? '浅色模式' : '深色模式'}
+                </button>
+                <button onClick={() => open('guide')}><CircleHelp />使用指南</button>
+                <button onClick={() => go(6)}><Settings2 />设置</button>
+            </PhoneMenu>
+        </nav>
+    )
+}
+
 function Side({ page, go, space, open, profile }) {
     return (
         <aside>
@@ -295,6 +326,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
     useEffect(() => {
         window.StudyDevice?.orientation?.(pref.orientation || 0)
     }, [pref.orientation])
+    const phone = usePhone()
     const [page, go] = useState(0)
     const [mini, collapse] = useState(false)
     const [modal, show] = useState({})
@@ -420,6 +452,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
         return () => clearInterval(id)
     }, [run, db.logs, timer.until])
     const api = {
+        phone,
         ...archive,
         ...service,
         scope,
@@ -463,7 +496,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
                 <Practice {...api} />
             ) : (
                 <>
-                    <Side {...api} />
+                    {!phone && <Side {...api} />}
                     <main key={page}>
                         <header>
                             <button title="折叠侧栏" onClick={() => collapse(!mini)}>
@@ -471,11 +504,12 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
                             </button>
                             <h2>{titles[page]}</h2>
                             <div className="grow" />
-                            <Entry open={open} />
+                            <Entry open={open} phone={phone} />
+                            {phone && <button title="AI 助手" onClick={() => open('ai')}><Sparkles /></button>}
                             {updateInfo?.hasUpdate && (
                                 <button className="soft" onClick={() => open('update', updateInfo)}>
                                     <ArrowUpCircle size={17} />
-                                    新版本 v{updateInfo.version}
+                                    {phone ? '更新' : '新版本 v' + updateInfo.version}
                                 </button>
                             )}
                             {timer.until > 0 && (
@@ -511,6 +545,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
                         {page === 7 && <Profile {...api} />}
                         {page === 8 && <Appearance {...api} />}
                     </main>
+                    {phone && <PhoneNav {...api} />}
                 </>
             )}
             <Feedback db={run ? null : db} popup={modal.name} />

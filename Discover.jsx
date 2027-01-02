@@ -126,7 +126,7 @@ function Trash({ scope, restoreItem, purgeItem }) {
   );
 }
 
-export function Entry({ open }) {
+export function Entry({ open, phone }) {
   return (
     <>
       <button
@@ -137,9 +137,9 @@ export function Entry({ open }) {
         <Search size={18} />
         <span>搜索题目与笔记</span>
       </button>
-      <button title="使用指南" onClick={() => open("guide")}>
+      {!phone && <button title="使用指南" onClick={() => open("guide")}>
         <CircleHelp />
-      </button>
+      </button>}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { Grader } from './Tutor'
 import { Insights } from './Organize'
+import { PhoneMenu } from './Phone'
 import { Shelf } from './Shelf'
 import { within } from './folders'
 import { MathText, Pictures, Solution } from './Documents'
@@ -214,7 +215,7 @@ export function Chapter({ db, page, open, start, data, expanded }) {
     )
 }
 
-export function Library({ db, page, open, resume, start, save, scope, pref, setPref }) {
+export function Library({ phone, db, page, open, resume, start, save, scope, pref, setPref }) {
     const grid = !pref.listLibrary
     const [path, enter] = useState('')
     const [tab, setTab] = useState(0)
@@ -235,30 +236,39 @@ export function Library({ db, page, open, resume, start, save, scope, pref, setP
         return true
     })
     const groups = chapters({ ...db, questions: all })
+    const print = all.length > 0 && <button onClick={() => open('print', all)}>打印 / PDF</button>
+    const extra = (
+        <>
+            {page === 1 && (
+                <>
+                    <button className="soft" onClick={() => open('sprint')}>
+                        智能期末冲刺
+                    </button>
+                    <button className="soft" onClick={() => open('notebook')}>
+                        手写笔记
+                    </button>
+                </>
+            )}
+            {phone && print}
+        </>
+    )
     return (
         <div className="stack">
-            <div className="line wrap">
+            <div className="line wrap libraryActions">
                 {page === 1 && (
                     <button className="soft" onClick={() => open('import', path)}>
                         <FileUp />
                         导入题库
                     </button>
                 )}
-                {page === 1 && (
-                    <>
-                        <button className="soft" onClick={() => open('sprint')}>
-                            智能期末冲刺
-                        </button>
-                        <button className="soft" onClick={() => open('notebook')}>
-                            手写笔记
-                        </button>
-                    </>
-                )}
+                {phone ? (
+                    (page === 1 || all.length > 0) && <PhoneMenu title="更多操作">{extra}</PhoneMenu>
+                ) : extra}
                 {page === 3 && (
                     <Glass label="掌握程度" items={['待掌握', '已掌握']} index={tab} onPick={setTab} />
                 )}
                 <div className="grow" />
-                {all.length > 0 && <button onClick={() => open('print', all)}>打印 / PDF</button>}
+                {!phone && print}
                 <small>共 {all.length} 题</small>
                 <button
                     className="primary"
@@ -276,7 +286,7 @@ export function Library({ db, page, open, resume, start, save, scope, pref, setP
                 />
             )}
             {page === 1 && db.runs.length > 0 && (
-                <section className="panel">
+                <section className="panel ongoing">
                     <h2>进行中</h2>
                     {db.runs.map((r) => (
                         <div className="row" key={r.id}>

@@ -13,6 +13,7 @@ import {
     Flag,
     PenLine,
     Sparkles,
+    PanelBottom,
     GripVertical,
     GripHorizontal,
 } from 'lucide-react'
@@ -113,7 +114,7 @@ function useSwipe(run, enabled, step) {
 }
 
 // 练习在提交后展示解析，模考交卷才批改，主观题显示参考答案后自评。
-export function Practice({ db, run, leave, save, open: popup, pref, setPref, finish }) {
+export function Practice({ phone, db, run, leave, save, open: popup, pref, setPref, finish }) {
     const [pen, setPen] = useState({
         tool: 0,
         color: pref.penColor || (pref.dark ? '#78baff' : '#285fe8'),
@@ -148,7 +149,8 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
     const last = run.at === run.items.length - 1
     const history = progress(db, q).history
     const remaining = Math.ceil((run.end - Date.now()) / 1000)
-    const split = pref.split && !annotate
+    // 手机首次以完整题面打开，单独记忆草稿区偏好，不改变平板分屏。
+    const split = (phone ? !!pref.phoneSplit : pref.split) && !annotate
     const swipeEnabled = !annotate && !pref.disableSwipe
     const swipe = useSwipe(run, swipeEnabled, step)
     const slide = useRef('')
@@ -267,7 +269,15 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                 {(exam || !run.prefs.hideTime) && (
                     <b className="digits">{exam ? clock(Math.max(remaining, 0)) : clock(item.seconds)}</b>
                 )}
-                <Glass
+                {phone ? (
+                    <button title={split ? '全屏' : '分屏'} aria-pressed={split}
+                        className={split ? 'soft' : ''} onClick={() => {
+                            setAnnotate(false)
+                            setPref({ ...pref, phoneSplit: !split })
+                        }}>
+                        <PanelBottom />
+                    </button>
+                ) : <Glass
                     items={['全屏', '分屏']}
                     index={+split}
                     label="布局"
@@ -275,14 +285,14 @@ export function Practice({ db, run, leave, save, open: popup, pref, setPref, fin
                         setAnnotate(false)
                         setPref({ ...pref, split: !!i })
                     }}
-                />
+                />}
                 <button
                     title="批注"
                     className={annotate ? 'soft' : ''}
                     onClick={() => setAnnotate(!annotate)}
                 >
                     <PenLine />
-                    批注
+                    {!phone && '批注'}
                 </button>
                 <button
                     className={db.stars.includes(q.id) ? 'gold' : ''}
