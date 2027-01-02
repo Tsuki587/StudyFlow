@@ -112,6 +112,12 @@ try {
     const xlsx = await readFile(await (await download).path())
     assert(strFromU8(unzipSync(xlsx)['xl/worksheets/sheet1.xml']).includes(code))
     await snap('admin-mobile')
+    await click('每日语录')
+    await page.fill('#lines', '每一次认真思考，都在为明天积蓄力量。\n今天也在进步。')
+    await click('发布语录')
+    await page.locator('#currentQuote').getByText('每一次认真思考，都在为明天积蓄力量。').waitFor()
+    await page.locator('output').waitFor({ state: 'hidden' })
+    await snap('admin-quote')
     assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
     await click('会员管理')
     await page.locator('td').getByText('永久会员', { exact: true }).waitFor()
@@ -143,6 +149,10 @@ try {
             immersive() {},
             github() {},
             async request(id, url, method, auth, body) {
+                if (window.offlineQuotes && url.endsWith('/api/quotes')) {
+                    window.studyReply(id, { status: 0 })
+                    return
+                }
                 if (url.startsWith('https://studyflow.test/')) {
                     window.studyReply(id, await window.memberRequest(url, body, auth))
                     return
@@ -173,6 +183,12 @@ try {
     await show('云端 AI · 510 次可用')
     await snap('member')
     await page.reload()
+    const quote = page.getByText('每一次认真思考，都在为明天积蓄力量。')
+    await quote.waitFor()
+    await snap('home-quote')
+    await page.addInitScript(() => { window.offlineQuotes = true })
+    await page.reload()
+    await quote.waitFor()
     await click('AI 助手')
     await page.getByPlaceholder('输入问题或粘贴课件…').fill('测试')
     await click('发送')

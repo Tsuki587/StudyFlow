@@ -309,7 +309,7 @@ output {
         z-index: 3;
         inset: auto 0 0;
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(4, 1fr);
         background: white;
         box-shadow: 0 -4px 22px #0c264813;
         padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
@@ -431,4 +431,10 @@ output {
     dialog {
         width: 92vw;
     }
+}
+
+#currentQuote { margin: 14px 0 24px; padding: 16px; border-radius: 14px; background: #edf4ff; color: #214fc2; overflow-wrap: anywhere; }
+#lines { height: 14em; line-height: 1.7; resize: vertical; margin-bottom: 16px; }
+@media (max-width: 600px) {
+    nav button { padding-inline: 2px; font-size: 14px; text-align: center; }
 }

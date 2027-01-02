@@ -7,8 +7,16 @@ import { complete, recover } from './ai.mjs'
 import { routing, models } from './models.mjs'
 import { plans, tasks } from './plans.mjs'
 
+import { builtIn, quoteDay } from './quotes.mjs'
+
+async function quotes(q) {
+    const [row] = await q('SELECT lines, start_day FROM daily_quotes WHERE id=1')
+    return row ? { lines: row.lines.split('\n'), start: row.start_day } : builtIn
+}
+
 // 所有接口都用 JSON POST，鉴权只认 Bearer，不读取 Cookie 或客户端声明的账号。
 async function dispatch(db, env, send, path, auth, data) {
+    if (path === '/api/quotes') return quotes(db.q)
     if (path === '/api/auth/start') return start(db, data, env, send)
     if (path === '/api/auth/poll') return poll(db, data, env, send)
     const admin = path.startsWith('/api/admin/')
@@ -16,8 +24,19 @@ async function dispatch(db, env, send, path, auth, data) {
     const uid = session.uid
     if (admin) {
         const action = path.slice('/api/admin/'.length)
+        if (action === 'quotes') {
+            const { lines } = data
+            check(Array.isArray(lines) && lines.length >= 1 && lines.length <= 100, 400)
+            check(lines.every(line => typeof line === 'string' && line.trim() &&
+                !/[\r\n]/.test(line) && [...line].length <= 60), 400)
+            await db.q(
+                'INSERT INTO daily_quotes (id, lines, start_day) VALUES (1,$1,$2) ON CONFLICT (id) DO UPDATE SET lines=$1, start_day=$2',
+                lines.map(line => line.trim()).join('\n'), quoteDay(),
+            )
+            return {}
+        }
         if (action === 'overview')
-            return { ...(await dashboard(db.q, data)), ...(await routing(db.q, env)), plans, tasks }
+            return { quotes: await quotes(db.q), ...(await dashboard(db.q, data)), ...(await routing(db.q, env)), plans, tasks }
         if (action === 'route') return routing(db.q, env, data)
         return manage(db, action, data)
     }

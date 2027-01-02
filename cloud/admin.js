@@ -1,3 +1,4 @@
+import { builtIn, quoteDay, todayQuote } from './quotes.mjs'
 import { workbook } from './excel.js'
 import { reasons } from './reasons.mjs'
 
@@ -297,6 +298,16 @@ async function refresh() {
     )
     nav.forEach((n, i) => n.classList.toggle('active', tab === i))
     el('title').textContent = nav[tab].textContent
+    el('issue').hidden = tab !== 0
+    el('usage').hidden = tab !== 2
+    el('probe').hidden = tab !== 2
+    el('records').hidden = tab === 3
+    el('quotations').hidden = tab !== 3
+    if (tab === 3) {
+        el('currentQuote').textContent = todayQuote(data.quotes, quoteDay())
+        el('lines').value = data.quotes.lines.join('\n')
+        return
+    }
     el('subtitle').textContent = ['兑换记录', '账号与权益', '任务模型'][tab]
     el('note').textContent = [
         '最近 200 条匹配记录，明码仅生成时可见。',
@@ -308,12 +319,18 @@ async function refresh() {
     if (tab === 2 && data.preset === 'qwen') {
         el('note').textContent = '千问 · 批改开启思考。单页题图默认走 OCR，跨页自动改用 Flash。限流重试一次，持续限流或 5xx 切换备用千问。'
     }
-    el('issue').hidden = tab !== 0
-    el('usage').hidden = tab !== 2
-    el('probe').hidden = tab !== 2
     el('search').hidden = tab === 2
     ;[cards, people, ai][tab](data)
 }
+
+el('defaults').onclick = () => { el('lines').value = builtIn.lines.join('\n') }
+el('publish').onclick = run(async () => {
+    const lines = el('lines').value.split('\n').map(line => line.trim()).filter(Boolean)
+    if (!lines.length || lines.length > 100) return notice('请填写 1 到 100 句语录')
+    const long = lines.findIndex(line => [...line].length > 60)
+    if (long >= 0) return notice('第 ' + (long + 1) + ' 句超过 60 字')
+    await change('quotes', { lines })
+})
 
 nav.forEach(
     (b, i) =>

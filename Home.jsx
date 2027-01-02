@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react'
+import { Quote } from 'lucide-react'
+import { builtIn, quoteDay, todayQuote } from './cloud/quotes.mjs'
+import { cloudPost, connected, defaultHost } from './cloud-client'
 import { Landscape } from './Landscape'
 import {
     ArrowRight,
@@ -107,6 +111,27 @@ export function Focus({ timer, setTimer, now }) {
     )
 }
 
+// 只从已配置的服务读取公开语录，不携带账号令牌。按服务地址隔离离线缓存。
+function DailyQuote({ host }) {
+    const date = quoteDay()
+    const key = 'studyflow.quotes:' + host
+    const [book, setBook] = useState(() => JSON.parse(localStorage.getItem(key)) || builtIn)
+    useEffect(() => {
+        if (!host) return
+        let active = true
+        cloudPost({ host }, 'quotes').then(data => {
+            if (!active || !Array.isArray(data.lines) || !data.lines.length ||
+                !Number.isInteger(data.start) || !data.lines.every(line => typeof line === 'string')) return
+            setBook(data)
+            localStorage.setItem(key, JSON.stringify(data))
+        }).catch(() => {
+            // 离线或服务未升级时，继续使用本机语录。
+        })
+        return () => { active = false }
+    }, [host, key, date])
+    return <div className="dailyQuote"><Quote size={16} aria-hidden="true" />{todayQuote(book, date)}</div>
+}
+
 export function Home({ db, open, go, resume, timer, setTimer, now, start, profile, pref }) {
     const hidden = pref.hidden || []
     const run = db.runs[0]
@@ -114,6 +139,7 @@ export function Home({ db, open, go, resume, timer, setTimer, now, start, profil
     const due = db.questions.filter((q) => progress(db, q).due)
     const exams = db.subjects.filter((s) => s.date).sort((a, b) => a.date.localeCompare(b.date))
     const h = new Date().getHours()
+    const quoteHost = connected()?.host || defaultHost || localStorage.getItem('studyflow.cloud.host')
     const greeting = h < 6 ? '夜深了' : h < 12 ? '上午好' : h < 18 ? '下午好' : '晚上好'
     const done = db.logs.filter((x) => day(0, x.time) === day()).length
     return (
@@ -128,6 +154,7 @@ export function Home({ db, open, go, resume, timer, setTimer, now, start, profil
                         ? '今天的刷题目标已完成，做得好！'
                         : `今天还差 ${db.goal - done} 题就能完成学习目标。`}
                 </p>
+                {!hidden.includes(5) && <DailyQuote key={quoteHost} host={quoteHost} />}
                 {!hidden.includes(0) && <Metrics logs={db.logs} />}
             </section>
             <div className={'columns dashboard ' + (pref.reverse ? 'flipped' : '')}>

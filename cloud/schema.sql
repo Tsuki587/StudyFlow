@@ -39,3 +39,9 @@ CREATE TABLE IF NOT EXISTS limits (
     key TEXT PRIMARY KEY, until_ms BIGINT NOT NULL, hits INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS pending ON calls(created) WHERE state='pending';
+
+CREATE TABLE IF NOT EXISTS daily_quotes (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    lines TEXT NOT NULL,
+    start_day INTEGER NOT NULL
+);
