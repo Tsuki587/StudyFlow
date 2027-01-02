@@ -1,3 +1,4 @@
+import { modal } from './feedback.js'
 import { get, set } from 'idb-keyval'
 import { newData, day } from './model'
 import { preserve, valid } from './store'
@@ -144,8 +145,8 @@ export async function sync(db, manual, unchanged, scope = 'user') {
             if (!manual) {
                 throw Error('有冲突，请点立即同步处理。')
             }
-            const choice = prompt(
-                merged.conflicts.length + ' 处冲突，已保存两端副本。输入「本地」或「云端」选择冲突项来源。',
+            const choice = await modal('解决同步冲突',
+                merged.conflicts.length + ' 处冲突，已保存两端副本。请选择冲突项来源。', '', 'choice',
             )
             if (!['本地', '云端'].includes(choice)) {
                 throw Error('已取消同步。')

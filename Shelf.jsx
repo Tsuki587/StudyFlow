@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { toast, modal } from './feedback.js'
+import { Popover } from './Feedback.jsx'
+import { useState } from 'react'
 import {
     Check,
     ChevronRight,
@@ -73,26 +75,6 @@ function BookCover({ subject, list }) {
     )
 }
 
-// 菜单以小三角为锚点，靠近平板底边时向上展开。原生 dialog 处理焦点和返回键。
-function Menu({ anchor, close, children }) {
-    const ref = useRef()
-    useLayoutEffect(() => {
-        const box = ref.current
-        box.showModal()
-        const top =
-            anchor.bottom + box.offsetHeight < innerHeight ? anchor.bottom : anchor.top - box.offsetHeight
-        box.style.top = Math.max(8, top) + 'px'
-        box.style.left =
-            Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, anchor.right - box.offsetWidth)) + 'px'
-        return () => box.close()
-    }, [anchor])
-    return (
-        <dialog ref={ref} className="shelfMenu" aria-label="更多操作" onCancel={close} onClick={close}>
-            <div>{children}</div>
-        </dialog>
-    )
-}
-
 // 图标、名称可直接打开；右侧三角拥有独立的触控区域。
 function Tile({ item, folder, title, date, art, open, actions }) {
     const [anchor, show] = useState(null)
@@ -104,16 +86,16 @@ function Tile({ item, folder, title, date, art, open, actions }) {
             </button>
             <button
                 aria-label={title + '的操作'}
-                className="tileMore"
-                onClick={(e) => show(e.currentTarget.getBoundingClientRect())}
+                className="tileMore" aria-haspopup="dialog" aria-expanded={!!anchor}
+                onClick={(e) => show(e.currentTarget)}
             >
                 <span />
             </button>
             <p>{date}</p>
             {anchor && (
-                <Menu anchor={anchor} close={() => show(null)}>
+                <Popover anchor={anchor} close={() => show(null)}>
                     {actions}
-                </Menu>
+                </Popover>
             )}
         </div>
     )
@@ -126,11 +108,13 @@ function stamp(time) {
 // 文件夹操作基于卡片的路径，编辑子目录不改变当前浏览位置。
 function FolderTile({ db, dir, color, count, created, enter, save, scope }) {
     const title = leaf(dir)
-    function change(place) {
-        const target = prompt(
-            place ? '目标文件夹路径，层级用 / 分隔，留空移到根目录' : '新文件夹名称',
+    async function change(place) {
+        const target = (await modal(
+            place ? '移动文件夹' : '重命名文件夹',
+            place ? '目标文件夹路径，层级用 / 分隔，留空移到根目录' : '输入新的文件夹名称',
+            place ? '移动' : '保存', 'input',
             place ? parentOf(dir) : title,
-        )?.trim()
+        ))?.trim()
         if (target === undefined || (!place && (!target || target.includes('/')))) return
         const parent = place
             ? target
@@ -141,23 +125,23 @@ function FolderTile({ db, dir, color, count, created, enter, save, scope }) {
             : parentOf(dir)
         const dest = join(parent, place ? title : target)
         if (dest === dir) return
-        if (within(dest, dir)) return alert('不能移到自身或子文件夹中。')
-        if (paths(db).includes(dest)) return alert('此位置已有同名文件夹。')
+        if (within(dest, dir)) return toast('不能移到自身或子文件夹中。')
+        if (paths(db).includes(dest)) return toast('此位置已有同名文件夹。')
         moveFolder(db, dir, dest)
         save()
+        toast(place ? '已移动文件夹' : '已重命名文件夹', 'success')
     }
     async function remove() {
         if (
-            !confirm(
-                '删除文件夹「' +
+            !await modal('删除文件夹', '删除文件夹「' +
                     title +
-                    '」？其中的题目和子文件夹将移到上一级，同名子文件夹会加序号。保留全部作答记录。',
-            )
+                    '」？其中的题目和子文件夹将移到上一级，同名子文件夹会加序号。保留全部作答记录。', '删除', 'danger')
         )
             return
         await preserve(scope, db, '删除文件夹前')
         removeFolder(db, dir)
         save()
+        toast('文件夹已删除，题目已保留', 'success')
     }
     return (
         <Tile
@@ -262,10 +246,10 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
             return
         } else if (item.dir) {
             const dest = join(target.path, leaf(item.dir))
-            if (dirs.includes(dest)) return alert('目标位置已有同名文件夹，请先重命名。')
+            if (dirs.includes(dest)) return toast('目标位置已有同名文件夹，请先重命名。')
             moveFolder(db, item.dir, dest)
         } else if (!moveBook(db, item.group, target.path)) {
-            return alert('目标位置已有同科目的同名章节，请先在「管理」中修改章节名。')
+            return toast('目标位置已有同科目的同名章节，请先在「管理」中修改章节名。')
         }
         save()
     })
@@ -277,13 +261,14 @@ export function Shelf({ db, scope, path, enter, groups, save, open, grid, switch
         const name = folder.slice(path ? path.length + 1 : 0).split('/')[0]
         counts.set(name, (counts.get(name) || 0) + group.list.length)
     }
-    function add() {
-        const name = prompt('新文件夹名称')?.trim()
+    async function add() {
+        const name = (await modal('新建文件夹', '输入文件夹名称，方便按科目整理题库。', '创建', 'input', ''))?.trim()
         if (!name || name.includes('/')) return
         const dir = join(path, name)
-        if (dirs.includes(dir)) return alert('此位置已有同名文件夹。')
+        if (dirs.includes(dir)) return toast('此位置已有同名文件夹。')
         createFolder(db, dir)
         save()
+        toast('已创建「' + name + '」', 'success')
     }
     return (
         <section className="panel shelf" {...drag}>

@@ -1,3 +1,4 @@
+import { modal } from './feedback.js'
 import { get, set, del, update } from 'idb-keyval'
 import { request } from './network'
 import { loadSpace, store } from './store'
@@ -293,7 +294,7 @@ export async function enter(identity) {
         const old = await loadSpace('user')
         if (
             (old.questions.length || old.subjects.length) &&
-            confirm('首次登录，是否把本机游客空间的个人题库和学习记录复制到此账号？原记录会保留。')
+            await modal('复制游客数据', '首次登录，是否把本机游客空间的个人题库和学习记录复制到此账号？原记录会保留。', '复制', 'info')
         ) {
             await store(spaceName(identity, 'user'), old)
         }

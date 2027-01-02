@@ -1,3 +1,5 @@
+import { toast } from './feedback.js'
+import { Skeleton } from './Feedback.jsx'
 import { BankBuilder } from './Tutor'
 import { valid } from './store'
 import { generate } from './Services'
@@ -526,6 +528,7 @@ export function Importer({ db, save, open, path }) {
         )
         save()
         open('')
+        toast('已导入 ' + list.length + ' 道题', 'success')
     }
 
     async function merge() {
@@ -684,9 +687,7 @@ export function Importer({ db, save, open, path }) {
                     </button>
                 </details>
             </fieldset>
-            <p className="no" role="status">
-                {msg}
-            </p>
+            {busy ? <Skeleton label={msg || '正在处理题库…'} /> : <p className="no" role="status">{msg}</p>}
             {!!list.length && (
                 <fieldset disabled={busy}>
                     {reader.id && reader.picker}

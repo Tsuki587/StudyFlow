@@ -1,3 +1,4 @@
+import { Skeleton } from './Feedback.jsx'
 import { useState, useEffect, useRef } from 'react'
 import { config, sync } from './network'
 import { ask } from './ai'
@@ -196,6 +197,7 @@ export function Assistant({ db, run, open }) {
                     <MathText text={m.content} full={m.role === 'assistant'} />
                 </article>
             ))}
+            {busy && <Skeleton label="AI 正在生成回复…" />}
             <div className="line wrap">
                 {(q
                     ? ['逐步讲解这道题', '分析每个选项', '再出三道类似题']
@@ -212,7 +214,7 @@ export function Assistant({ db, run, open }) {
                 onChange={(e) => write(e.target.value)}
             />
             <div className="line">
-                <p className="grow">{status}</p>
+                <p className="grow">{!busy && status}</p>
                 <button className="primary" disabled={!model.id || !text.trim() || busy} onClick={send}>
                     发送
                 </button>

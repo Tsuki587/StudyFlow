@@ -1,3 +1,4 @@
+import { toast } from './feedback.js'
 import { get, getMany, set, setMany } from 'idb-keyval'
 import { day, newData, demoData } from './model'
 
@@ -34,7 +35,7 @@ export async function store(space, db) {
     try {
         await setMany(entries)
     } catch (e) {
-        alert('本地保存失败，请先导出备份。' + e.message)
+        toast('本地保存失败，请先导出备份。' + e.message)
         throw e
     }
 }

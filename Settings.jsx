@@ -1,3 +1,4 @@
+import { modal } from './feedback.js'
 import { ThemePicker } from './Appearance'
 import { UpdateSection } from './Updates'
 import { useState } from 'react'
@@ -99,7 +100,7 @@ export function Settings({
             if (copy.version !== 1 || !valid(copy.db)) {
                 throw Error()
             }
-            if (confirm('恢复会替换当前空间的题库和记录。确定继续？')) {
+            if (await modal('恢复备份', '恢复会替换当前空间的题库和记录。确定继续？', '替换', 'danger')) {
                 await restore(copy.db)
                 set('已恢复 ' + copy.db.questions.length + ' 道题。')
             }
@@ -258,8 +259,8 @@ export function Settings({
                                         {c.date} · {c.reason || '自动备份'} · {c.db.questions.length} 题
                                     </span>
                                     <button
-                                        onClick={() => {
-                                            if (confirm('替换当前空间？')) {
+                                        onClick={async () => {
+                                            if (await modal('恢复备份', '替换当前空间？', '替换', 'danger')) {
                                                 restore(c.db)
                                             }
                                         }}

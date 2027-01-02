@@ -1,3 +1,4 @@
+import { modal } from './feedback.js'
 import { connected, hosted } from './cloud-client'
 import { useState, useEffect } from 'react'
 import { Plus, Trash2, SlidersHorizontal, ChartNoAxesColumn, Check } from 'lucide-react'
@@ -232,8 +233,8 @@ export function Models() {
         update({ profiles: [...profiles, newModel()] })
         pick(profiles.length)
     }
-    function remove() {
-        if (!confirm('移除「' + labelOf(p) + '」及用量记录？保存后使用此配置的用途将恢复默认。')) return
+    async function remove() {
+        if (!await modal('移除模型', '移除「' + labelOf(p) + '」及用量记录？保存后使用此配置的用途将恢复默认。', '移除', 'danger')) return
         const next = Object.fromEntries(Object.entries(routes).filter(([, id]) => id !== p.id))
         update({ profiles: profiles.filter((m) => m !== p), routes: next })
         pick(0)

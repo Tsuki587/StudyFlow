@@ -1,3 +1,4 @@
+import { toast, modal } from './feedback.js'
 import { useState } from 'react'
 import { FileDown, Trash2, Printer } from 'lucide-react'
 import { Editor } from './Import'
@@ -18,11 +19,11 @@ export function Manage({ db, data, save, open, scope }) {
     const involved = db.runs.filter((r) => r.items.some((it) => ids.has(it.id)))
     function submit() {
         if (single && (!q.text.trim() || (q.type < 3 && q.opts.length < 2))) {
-            alert('请填写题干和选项。')
+            toast('请填写题干和选项。')
             return
         }
         if (single && involved.length && JSON.stringify(q.opts) !== JSON.stringify(first.opts)) {
-            alert('有进行中的练习，请先结束该练习再改选项。')
+            toast('有进行中的练习，请先结束该练习再改选项。')
             return
         }
         for (const x of data) {
@@ -36,13 +37,11 @@ export function Manage({ db, data, save, open, scope }) {
     }
     async function remove() {
         if (
-            !confirm(
-                '删除 ' +
+            !await modal('删除题目', '删除 ' +
                     data.length +
                     ' 道题、关联作答和 ' +
                     involved.length +
-                    ' 份进行中的练习？已保留恢复前快照。',
-            )
+                    ' 份进行中的练习？已保留恢复前快照。', '删除', 'danger')
         ) {
             return
         }

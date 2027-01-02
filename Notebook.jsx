@@ -1,3 +1,4 @@
+import { modal } from './feedback.js'
 import { useState } from 'react'
 import { Tools, Sheet } from './Ink'
 import { premium } from './cloud-client'
@@ -38,8 +39,8 @@ export function Notebook({ db, save, data, pref }) {
         save()
         choose(note.id)
     }
-    function remove() {
-        if (!confirm('确定删除这篇笔记及两个图层的笔迹吗？')) return
+    async function remove() {
+        if (!await modal('删除笔记', '确定删除这篇笔记及两个图层的笔迹吗？', '删除', 'danger')) return
         db.notebooks = notes.filter((n) => n.id !== selected)
         choose(null)
         save()

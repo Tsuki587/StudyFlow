@@ -1,0 +1,174 @@
+/* 浮层使用当前主题的表面色和强调色，给平板底部手势区域留白。 */
+.sfToast,
+dialog.sfModal,
+dialog.sfPopover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+    backdrop-filter: blur(20px) saturate(1.3);
+    border: 1px solid var(--line);
+    box-shadow:
+        0 14px 44px #14294b26,
+        0 2px 6px #14294b0a;
+}
+.sfToast {
+    position: fixed;
+    z-index: 1000;
+    bottom: calc(26px + env(safe-area-inset-bottom));
+    inset-inline: 0;
+    width: fit-content;
+    max-width: min(490px, 92vw);
+    margin: auto;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    border-radius: 19px;
+    padding: 6px 7px 6px 17px;
+    font-size: 15px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+.sfToast > svg {
+    color: #16ae82;
+    flex: none;
+}
+.sfToast.error > svg {
+    color: #ef6267;
+}
+.sfToast button {
+    pointer-events: auto;
+    color: var(--muted);
+    width: 38px;
+    height: 38px;
+    padding: 0;
+}
+dialog.sfModal {
+    width: min(420px, 92vw);
+    margin: auto;
+    border-radius: 24px;
+    padding: 0;
+}
+dialog.sfModal::backdrop {
+    background: #0c1c394d;
+    backdrop-filter: blur(6px);
+}
+.sfModal form {
+    padding: 24px;
+    display: grid;
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.sfHeading,
+.sfActions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.sfHeading h2 {
+    font-size: 20px;
+    margin: 0;
+    color: var(--ink);
+}
+.sfHeading span {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
+    background: var(--soft);
+    color: var(--blue);
+}
+.sfModal p {
+    margin: 0;
+    line-height: 1.7;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+.sfModal input {
+    width: 100%;
+    min-height: 48px;
+}
+.sfModal input:focus {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+}
+.sfActions {
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}
+.sfActions button {
+    min-height: 44px;
+    min-width: min(86px, 23vw);
+    padding-inline: 12px;
+}
+.sfActions button:first-child {
+    background: var(--soft);
+    color: var(--ink);
+}
+.sfModal.danger .sfHeading span {
+    color: #ee545e;
+    background: #ed53591c;
+}
+.sfModal.danger .primary {
+    background: #cd3545;
+    color: white;
+    box-shadow: none;
+}
+.sfSkeleton {
+    padding: 18px;
+    border-radius: 16px;
+    background: var(--soft);
+    flex: none;
+}
+.sfSkeleton strong {
+    color: var(--blue);
+    font-size: 14px;
+}
+.sfSkeleton i {
+    display: block;
+    height: 11px;
+    margin-top: 13px;
+    border-radius: 8px;
+    background: linear-gradient(105deg, var(--line) 36%, var(--surface) 50%, var(--line) 64%);
+    background-size: 240% 100%;
+}
+.sfSkeleton i:nth-child(2) {
+    width: 86%;
+}
+.sfSkeleton i:last-child {
+    width: 56%;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .sfToast {
+        animation: sfRise 0.22s ease-out;
+    }
+    dialog.sfModal[open],
+    dialog.sfPopover[open] {
+        animation: sfOpen 0.18s ease-out;
+    }
+    .sfSkeleton i {
+        animation: sfLight 1.55s linear infinite;
+    }
+}
+@keyframes sfRise {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+}
+@keyframes sfOpen {
+    from {
+        opacity: 0;
+        transform: translateY(4px) scale(0.96);
+    }
+}
+@keyframes sfLight {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: 0 0;
+    }
+}

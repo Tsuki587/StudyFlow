@@ -1,3 +1,4 @@
+import { toast, modal } from './feedback.js'
 import { Membership } from './Membership'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -441,7 +442,7 @@ export function Profile({ db, profile, identity, go, open, edit, space }) {
                                     title={reason}
                                     onClick={() =>
                                         edit({ ['award' + space]: active === i ? null : i }).catch((e) =>
-                                            alert(e.message),
+                                            toast(e.message),
                                         )
                                     }
                                 >
@@ -477,11 +478,11 @@ export function Profile({ db, profile, identity, go, open, edit, space }) {
                         )}
                         {identity?.provider === 'local' && identity.github && (
                             <button
-                                onClick={() => {
+                                onClick={async () => {
                                     if (
-                                        confirm('确定解除与 GitHub @' + identity.github.login + ' 的绑定吗？')
+                                        await modal('解除 GitHub 绑定', '确定解除与 GitHub @' + identity.github.login + ' 的绑定吗？', '解除绑定', 'danger')
                                     ) {
-                                        unbindGithub(identity).catch((e) => alert(e.message))
+                                        unbindGithub(identity).catch((e) => toast(e.message))
                                     }
                                 }}
                             >
@@ -493,7 +494,7 @@ export function Profile({ db, profile, identity, go, open, edit, space }) {
                         {identity && (
                             <button
                                 onClick={() => {
-                                    signOut().catch((e) => alert('退出登录失败：' + e.message))
+                                    signOut().catch((e) => toast('退出登录失败：' + e.message))
                                 }}
                             >
                                 <LogOut />

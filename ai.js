@@ -1,3 +1,4 @@
+import { modal } from './feedback.js'
 import { hosted, cloudAsk } from './cloud-client'
 import { config, request } from './network'
 import { randomToken } from './accounts'
@@ -145,7 +146,7 @@ export async function ask(id, messages, task = 'chat', count = 0) {
             '（' +
             new URL(backup.endpoint).host +
             '）？可能产生费用，仅限本次。'
-        if (!confirm(prompt)) throw Error('已取消切换，未发送到备用模型。')
+        if (!await modal('切换备用模型', prompt, '切换', 'info')) throw Error('已取消切换，未发送到备用模型。')
         p = backup
         reply = await complete(p, messages)
     }

@@ -1,3 +1,4 @@
+import { modal } from './feedback.js'
 import { useState, useRef, useEffect } from 'react'
 import { DeviceCode } from './Profile'
 import { authorizeFeedback, issues } from './accounts'
@@ -82,11 +83,9 @@ export function Support({ tab, open }) {
     async function publish() {
         const { account } = state
         if (
-            !confirm(
-                '以 @' +
+            !await modal('公开提交反馈', '以 @' +
                     account.login +
-                    ' 在 Tsuki587/StudyFlow 公开发布反馈？任何人都能查看内容和你的 GitHub 用户名。',
-            )
+                    ' 在 Tsuki587/StudyFlow 公开发布反馈？任何人都能查看内容和你的 GitHub 用户名。', '公开发布', 'info')
         )
             return
         set({ phase: 'sending' })

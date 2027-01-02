@@ -82,10 +82,10 @@ export async function exercise(page, click, title, shot) {
     const backup = await done
     const buffer = await readFile(await backup.path())
     await click('示例空间')
-    page.once('dialog', (d) => d.accept())
     await page
         .locator('input[type=file]')
         .setInputFiles({ buffer, name: 'test.json', mimeType: 'application/json' })
+    await page.locator('.sfModal .primary').click()
     await page.getByText('已恢复 2 道题。').waitFor()
     console.log('练习、笔迹、历史、批量导入、模拟考试和跨空间恢复完成')
 }

@@ -1,3 +1,4 @@
+import { toast } from './feedback.js'
 import { memo, useEffect, useState } from 'react'
 import { ImagePlus, Check, Palette, ChevronLeft, PenLine, LayoutGrid, Type } from 'lucide-react'
 import { Glass } from './Glass'
@@ -47,7 +48,7 @@ export function useAppearance(saved, profile, now) {
             .then(() => {
                 if (active) document.fonts.add(face)
             })
-            .catch(() => alert('自定义字体载入失败。'))
+            .catch(() => toast('自定义字体载入失败。'))
         return () => {
             active = false
             document.fonts.delete(face)
@@ -138,7 +139,7 @@ export function Appearance({ pref, setPref, profile, edit, go }) {
                 update({ family: 4 })
             } else await edit({ wallpaper: await picture(file, 2400) })
         } catch (e) {
-            alert('未能使用该文件。' + e.message)
+            toast('未能使用该文件。' + e.message)
         } finally {
             wait(false)
         }
@@ -220,7 +221,7 @@ export function Appearance({ pref, setPref, profile, edit, go }) {
                             </label>
                             {profile.wallpaper ? (
                                 <button
-                                    onClick={() => edit({ wallpaper: '' }).catch((e) => alert(e.message))}
+                                    onClick={() => edit({ wallpaper: '' }).catch((e) => toast(e.message))}
                                 >
                                     移除壁纸
                                 </button>
@@ -282,7 +283,7 @@ export function Appearance({ pref, setPref, profile, edit, go }) {
                                             await edit({ fontData: null, fontName: '' })
                                             update({ family: 0 })
                                         } catch (e) {
-                                            alert(e.message)
+                                            toast(e.message)
                                         }
                                     }}
                                 >

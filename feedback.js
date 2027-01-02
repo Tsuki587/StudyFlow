@@ -1,0 +1,11 @@
+// 业务模块只提交消息，确认操作等待用户选择后才继续。
+export function toast(message, tone = 'error') {
+    window.dispatchEvent(new CustomEvent('study-toast', { detail: { message, tone } }))
+}
+
+export function modal(title, message, action, kind, initial) {
+    return new Promise((resolve) => {
+        const detail = { title, message, action, kind, initial, resolve }
+        window.dispatchEvent(new CustomEvent('study-modal', { detail }))
+    })
+}

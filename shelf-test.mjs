@@ -33,8 +33,10 @@ page.on('pageerror', (e) => {
 const button = (name) => page.getByRole('button', { name, exact: true }).first()
 const tap = (name) => button(name).tap()
 async function answer(name, value) {
-    page.once('dialog', (d) => (value === false ? d.dismiss() : d.accept(value)))
     await tap(name)
+    const modal = page.locator('.sfModal')
+    if (typeof value === 'string') await modal.locator('input').fill(value)
+    await modal.locator(value === false ? 'button[type=button]' : 'button[type=submit]').tap()
 }
 async function backup() {
     await tap('设置')

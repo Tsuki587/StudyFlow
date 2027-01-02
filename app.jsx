@@ -1,3 +1,5 @@
+import { toast } from './feedback.js'
+import { Feedback } from './Feedback.jsx'
 import { Notebook } from './Notebook'
 import { Sprint } from './Sprint'
 import { restoreCloud } from './cloud-client'
@@ -84,7 +86,7 @@ function persist(key, value) {
     try {
         localStorage.setItem(key, JSON.stringify(value))
     } catch {
-        alert('本地保存失败，请在设置中导出备份，避免记录丢失。')
+        toast('本地保存失败，请在设置中导出备份，避免记录丢失。')
     }
 }
 function Side({ page, go, space, open, profile }) {
@@ -340,6 +342,11 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
     const service = useSync(db, space, Boolean(run || modal.name), restore, scope)
     useEffect(() => {
         window.studyBack = () => {
+            const overlay = document.querySelector('.sfModal[open], .sfPopover[open]')
+            if (overlay) {
+                overlay.dispatchEvent(new Event('cancel', { cancelable: true }))
+                return true
+            }
             if (modal.name) {
                 open('')
             } else if (run) {
@@ -485,6 +492,7 @@ function App({ initialDb, identity, firstSpace, spaceKey, prefKey, initialProfil
                     </main>
                 </>
             )}
+            <Feedback popup={modal.name} />
             {modal.name && <Popup key={modal.name} {...modal} api={api} />}
         </div>
     )

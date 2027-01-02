@@ -46,12 +46,12 @@ try {
             goal: 30,
         },
     }
-    page.once('dialog', (dialog) => dialog.accept())
     await page.locator('.settingsLayout input[type=file][accept=".json"]').setInputFiles({
         name: 'grading.json',
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(backup)),
     })
+    await page.locator('.sfModal .primary').click()
     await page.getByText('已恢复 2 道题。', { exact: true }).waitFor()
     await click('我的题库')
     await click('新建练习')

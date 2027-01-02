@@ -96,6 +96,7 @@ assert.equal(await p.getByPlaceholder('参考答案，选择题填字母，留�
 await p.getByRole('button', { name: '下一题', exact: true }).tap()
 await p.locator('.edit .katex').first().waitFor()
 await p.getByRole('button', { name: '确认导入 2 题' }).tap()
+await p.getByText('已导入 2 道题', {exact:true}).waitFor()
 await p.getByRole('button', { name: '设置', exact: true }).tap()
 await p.getByRole('button', { name: '导出备份' }).tap()
 console.log(
@@ -131,14 +132,14 @@ await p.evaluate(() => {
     window.granted = true
 })
 await p.getByText('@tester', { exact: true }).waitFor()
-p.once('dialog', (d) => d.dismiss())
 await tap('公开提交反馈')
+await p.locator('.sfModal button[type=button]').click()
 assert.equal(await p.evaluate(() => window.issue), undefined)
 await p.evaluate(() => {
     window.fail = true
 })
-p.once('dialog', (d) => d.accept())
 await tap('公开提交反馈')
+await p.locator('.sfModal .primary').click()
 await p.getByText(/草稿已保留/).waitFor()
 assert.equal(await p.locator('.feedbackBody').inputValue(), '测试反馈草稿')
 await p.evaluate(() => {
@@ -147,8 +148,8 @@ await p.evaluate(() => {
 await tap('授权 GitHub 发帖')
 await p.getByText('@tester', { exact: true }).waitFor()
 await p.screenshot({ path: 'preview/feedback.png' })
-p.once('dialog', (d) => d.accept())
 await tap('公开提交反馈')
+await p.locator('.sfModal .primary').click()
 await tap('查看 Issue #725')
 assert.equal(await p.evaluate(() => window.opened), 'https://github.com/Tsuki587/StudyFlow/issues/725')
 const issue = await p.evaluate(() => window.issue)
